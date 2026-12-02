@@ -6,6 +6,7 @@ on:
       - master
       - test
       - 'claude/**'
+      - 'ccr-*'
       - 'codex/**'
       - 'feature/**'
       - 'tech/**'
