@@ -93,6 +93,44 @@ const myGames = [
   {id: 3, author: captain, name: 'Схватка №41', status: 'complete', start_at: '2025-11-02T22:00:00', number: 41},
 ];
 
+// Scenario drafts (SHEP-0016), kept in memory per game. DRAFT=1 starts game 1
+// with a draft, DRAFT=offline answers every draft write with 503.
+const DRAFT = process.env.DRAFT ?? '';
+const SCENARIO_VERSION = 2;
+const drafts = {};
+if (DRAFT === '1') {
+  drafts[1] = {
+    payload: {name: 'Схватка это чудо', __model_version__: 1, files: [],
+              levels: [{id: 'pinky_pie', __model_version__: 1, conditions: [], time_hints: []}]},
+    version: 3, base_scenario_version: SCENARIO_VERSION, updated_at: iso(42),
+  };
+}
+const draftState = gameId => ({
+  scenario_version: SCENARIO_VERSION,
+  is_stale: Boolean(drafts[gameId]) && drafts[gameId].base_scenario_version !== SCENARIO_VERSION,
+  draft: drafts[gameId] ?? null,
+});
+
+function handleDraft(req, res, gameId, raw) {
+  const send = (status, body) => res.writeHead(status, {'content-type': 'application/json'})
+    .end(body === undefined ? '' : JSON.stringify(body));
+  if (req.method === 'GET') return send(200, draftState(gameId));
+  if (req.method === 'DELETE') {
+    delete drafts[gameId];
+    return send(200, null);
+  }
+  if (DRAFT === 'offline') return send(503, {type: 'ServiceUnavailable'});
+  const body = JSON.parse(raw || '{}');
+  const current = drafts[gameId];
+  if ((current?.version ?? 0) !== body.version) {
+    return send(409, {type: 'GameDraftConflict', text: '', description: 'Черновик изменён в другом месте',
+                      properties: {draft_version: current?.version ?? 0, draft_updated_at: current?.updated_at ?? null}});
+  }
+  drafts[gameId] = {payload: body.payload, version: body.version + 1,
+                    base_scenario_version: body.base_scenario_version, updated_at: iso(0)};
+  return send(200, drafts[gameId]);
+}
+
 const levelTime = (id, team_, level_number, name_id, start_at, is_finished = false) =>
   ({id, game: {id: 1, name: 'Схватка это чудо', status: 'started'}, team: team_, level_number, name_id, start_at, is_finished});
 
@@ -143,7 +181,7 @@ const routes = {
     {id: 3, author: captain, name: 'Схватка №41', status: 'complete', start_at: '2025-11-02T22:00:00', number: 41},
   ]},
 
-  'GET /games/my': {content: myGames},
+  'GET /games/my': () => ({content: myGames.map(g => ({...g, draft_updated_at: drafts[g.id]?.updated_at ?? null}))}),
   'GET /games/my/1': game,
   'GET /games/1': game,
   'GET /games/active': {id: 1, author: captain, name: 'Схватка это чудо', status: MODE === 'waivers' ? 'getting_waivers' : 'started', start_at: GAME_START, number: null},
@@ -239,6 +277,18 @@ const routes = {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  const draftPath = url.pathname.match(/^\/games\/my\/(\d+)\/draft$/);
+  if (draftPath) {
+    res.setHeader('access-control-allow-origin', req.headers.origin ?? '*');
+    res.setHeader('access-control-allow-credentials', 'true');
+    let raw = '';
+    req.on('data', chunk => raw += chunk);
+    req.on('end', () => {
+      console.log('DRAFT', req.method, url.pathname);
+      handleDraft(req, res, Number(draftPath[1]), raw);
+    });
+    return;
+  }
   const key = `${req.method} ${url.pathname}`;
   let body = routes[key] ?? routes[`${req.method} ${url.pathname.replace(/\/$/, '')}`];
   if (typeof body === 'function') body = body(url);

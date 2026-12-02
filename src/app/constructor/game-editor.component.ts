@@ -1,4 +1,4 @@
-import {Component, HostListener, OnDestroy, OnInit} from "@angular/core";
+import {Component, ErrorHandler, HostListener, OnDestroy, OnInit} from "@angular/core";
 import {FormsModule} from "@angular/forms";
 import {ActivatedRoute, ParamMap, RouterLink} from "@angular/router";
 import {Subscription, finalize} from "rxjs";
@@ -23,9 +23,12 @@ import {
   describeError,
   EffectsPayload,
   FilePayload,
+  GameDraft,
+  GameDraftState,
   generateEffectId,
   HintPayload,
   isEditableStatus,
+  LocalDraft,
   isHeicFile,
   isValidKey,
   isValidLevelId,
@@ -49,6 +52,8 @@ import {
   zipFileName,
 } from "./scenario-yaml";
 import {UploadPromptService} from "./upload-prompt.service";
+import {DraftAutosave} from "./draft-autosave";
+import {LocalDraftStore} from "./local-draft.store";
 import {SnackbarService} from "../snackbar/snackbar.service";
 import {AdminService} from "../admin/admin.service";
 import {AdminPlayerListItem} from "../admin/admin.models";
@@ -85,6 +90,11 @@ interface EditorLevel {
 }
 
 type FilePreviewKind = "image" | "video" | "video_note" | "audio" | "none";
+
+type DraftNotice =
+  | {kind: "draft"; updatedAt: string; stale: boolean}
+  | {kind: "local"; savedAt: string; stale: boolean}
+  | {kind: "choice"; local: LocalDraft; server: GameDraft | null; scenarioVersion: number};
 
 @Component({
   selector: "app-game-editor",
@@ -167,6 +177,10 @@ export class GameEditorComponent implements OnInit, OnDestroy {
    *  hint editors so their previews resolve to the local copy too. */
   objectUrls = new Map<string, string>();
 
+  /** Absent in admin mode and for a game past editing: there is no draft there. */
+  draftAutosave: DraftAutosave | undefined;
+  draftNotice: DraftNotice | null = null;
+
   private routeSubscription: Subscription | undefined;
 
   constructor(
@@ -176,6 +190,8 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     private snackbar: SnackbarService,
     private http: HttpAdapter,
     private uploadPrompt: UploadPromptService,
+    private localDrafts: LocalDraftStore,
+    private errorHandler: ErrorHandler,
   ) {
   }
 
@@ -192,6 +208,8 @@ export class GameEditorComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.draftAutosave?.flush();
+    this.draftAutosave?.dispose();
     this.objectUrls.forEach(url => URL.revokeObjectURL(url));
     this.routeSubscription?.unsubscribe();
     if (this.authorSearchTimer) clearTimeout(this.authorSearchTimer);
@@ -210,8 +228,29 @@ export class GameEditorComponent implements OnInit, OnDestroy {
 
   /** Confirm internal navigation when it would discard the working copy. */
   canLeaveEditor(): boolean {
-    return !this.hasUnsavedScenarioChanges()
-      || confirm("В сценарии есть несохранённые изменения. Покинуть страницу и потерять их?");
+    if (!this.hasUnsavedScenarioChanges()) {
+      return true;
+    }
+    if (this.draftAutosave) {
+      this.draftAutosave.flush();
+      return confirm("Черновик ещё не сохранён. Покинуть страницу и потерять последние изменения?");
+    }
+    return confirm("В сценарии есть несохранённые изменения. Покинуть страницу и потерять их?");
+  }
+
+  // Any of these may have changed the form; the autosave looks 3 s later.
+  @HostListener("input")
+  @HostListener("change")
+  @HostListener("click")
+  @HostListener("pointerup")
+  onEditorInteraction(): void {
+    this.draftAutosave?.touch();
+  }
+
+  @HostListener("window:online")
+  @HostListener("window:focus")
+  onConnectionMayBeBack(): void {
+    this.draftAutosave?.retryNow();
   }
 
   get status(): string | undefined {
@@ -258,6 +297,9 @@ export class GameEditorComponent implements OnInit, OnDestroy {
       next: game => {
         this.applyGame(game);
         this.isLoading = false;
+        if (!this.adminMode) {
+          this.loadDraft();
+        }
       },
       error: () => {
         this.isLoading = false;
@@ -728,6 +770,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
   }
 
   private addFile(file: UploadedFile) {
+    this.draftAutosave?.touch();
     if (!file || !file.guid) {
       this.snackbar.error("Сервер вернул файл без идентификатора");
       return;
@@ -996,6 +1039,161 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     });
   }
 
+  get isDraftStale(): boolean {
+    const notice = this.draftNotice;
+    return notice !== null && notice.kind !== "choice" && notice.stale;
+  }
+
+  get draftStatusText(): string | null {
+    const autosave = this.draftAutosave;
+    switch (autosave?.status) {
+      case "saving":
+        return "Сохраняется…";
+      case "saved":
+        return `Черновик сохранён · ${formatDraftTime(autosave.savedAt)}`;
+      case "local":
+        return `Нет связи — черновик сохранён на этом устройстве · ${formatDraftTime(autosave.keptLocallyAt)}`;
+      case "failed":
+        return "Не удалось сохранить черновик";
+      default:
+        return null;
+    }
+  }
+
+  formatDraftTime(iso: string | null | undefined): string {
+    return formatDraftTime(iso);
+  }
+
+  private loadDraft(): void {
+    this.draftAutosave?.dispose();
+    this.draftAutosave = undefined;
+    this.draftNotice = null;
+    if (!this.isEditable) {
+      return;
+    }
+    this.constructorService.getDraft(this.gameId).subscribe({
+      next: state => this.applyDraftState(state),
+    });
+  }
+
+  private applyDraftState(state: GameDraftState): void {
+    const local = this.localDrafts.get(this.gameId);
+    const serverVersion = state.draft?.version ?? 0;
+    if (local && local.base_version === serverVersion) {
+      // the same draft, further along on this device
+      this.takeLocalDraft(local, serverVersion, state.scenario_version);
+      return;
+    }
+    if (local) {
+      this.draftNotice = {kind: "choice", local, server: state.draft, scenarioVersion: state.scenario_version};
+      if (state.draft) {
+        this.applyDraftPayload(state.draft.payload);
+      }
+      return;
+    }
+    if (state.draft) {
+      this.applyDraftPayload(state.draft.payload);
+      this.startAutosave(serverVersion, state.draft.base_scenario_version, this.buildScenario());
+      this.draftNotice = {kind: "draft", updatedAt: state.draft.updated_at, stale: state.is_stale};
+      return;
+    }
+    this.startAutosave(0, state.scenario_version, this.buildScenario());
+  }
+
+  chooseLocalDraft(): void {
+    const notice = this.draftNotice;
+    if (notice?.kind !== "choice") {
+      return;
+    }
+    // written over whatever the server holds now: the author chose this one
+    this.takeLocalDraft(notice.local, notice.server?.version ?? 0, notice.scenarioVersion);
+  }
+
+  chooseServerDraft(): void {
+    const notice = this.draftNotice;
+    if (notice?.kind !== "choice") {
+      return;
+    }
+    this.localDrafts.remove(this.gameId);
+    if (notice.server) {
+      this.startAutosave(notice.server.version, notice.server.base_scenario_version, this.buildScenario());
+      this.draftNotice = {
+        kind: "draft",
+        updatedAt: notice.server.updated_at,
+        stale: notice.server.base_scenario_version !== notice.scenarioVersion,
+      };
+    } else {
+      this.startAutosave(0, notice.scenarioVersion, this.buildScenario());
+      this.draftNotice = null;
+    }
+  }
+
+  discardDraft(): void {
+    if (!confirm("Сбросить черновик и вернуться к сохранённому сценарию?")) {
+      return;
+    }
+    this.draftAutosave?.pause();
+    this.constructorService.discardDraft(this.gameId).subscribe({
+      next: () => {
+        this.localDrafts.remove(this.gameId);
+        this.snackbar.success("Черновик сброшен");
+        this.load();
+      },
+      error: () => this.draftAutosave?.resume(),
+    });
+  }
+
+  /** Drop the editor's draft and take the one written elsewhere. */
+  reloadDraft(): void {
+    this.localDrafts.remove(this.gameId);
+    this.load();
+  }
+
+  overwriteDraft(): void {
+    this.draftAutosave?.overwrite();
+  }
+
+  private takeLocalDraft(local: LocalDraft, serverVersion: number, scenarioVersion: number): void {
+    this.applyDraftPayload(local.payload);
+    this.startAutosave(serverVersion, local.base_scenario_version, null);
+    this.draftNotice = {
+      kind: "local",
+      savedAt: local.saved_at,
+      stale: local.base_scenario_version !== scenarioVersion,
+    };
+    this.draftAutosave?.flush();
+  }
+
+  private startAutosave(version: number, baseScenarioVersion: number, synced: ScenarioPayload | null): void {
+    this.draftAutosave?.dispose();
+    const gameId = this.gameId;
+    this.draftAutosave = new DraftAutosave({
+      snapshot: () => this.buildScenario(),
+      save: (payload, draftVersion, base) =>
+        this.constructorService.saveDraft(gameId, payload, draftVersion, base),
+      putLocal: draft => this.localDrafts.put(gameId, draft),
+      removeLocal: () => this.localDrafts.remove(gameId),
+      onError: error => this.errorHandler.handleError(error),
+    }, {version, baseScenarioVersion, synced});
+  }
+
+  /** A draft is not validated anywhere, so anything in it may be missing. */
+  private applyDraftPayload(payload: ScenarioPayload): void {
+    if (typeof payload.name === "string") {
+      this.name = payload.name;
+    }
+    const levels = Array.isArray(payload.levels) ? payload.levels : [];
+    this.levels = levels.map(level => this.toEditorLevelFrom(
+      typeof level?.id === "string" ? level.id : "",
+      Array.isArray(level?.conditions) ? level.conditions : [],
+      Array.isArray(level?.time_hints) ? level.time_hints : [],
+    ));
+    if (Array.isArray(payload.files)) {
+      this.files = this.mergeFiles(this.files, payload.files);
+    }
+    this.validationErrors = [];
+  }
+
   save() {
     const scenario = this.buildScenario();
     this.validationErrors = validateScenario(scenario);
@@ -1003,8 +1201,15 @@ export class GameEditorComponent implements OnInit, OnDestroy {
       this.snackbar.error("Исправьте ошибки перед сохранением");
       return;
     }
+    if (this.isDraftStale
+      && !confirm("Сценарий изменили в другом месте (бот, импорт) после начала черновика. "
+        + "Сохранить черновик поверх этих изменений?")) {
+      return;
+    }
 
     this.isSaving = true;
+    // a draft write landing after the save would bring the draft back
+    this.draftAutosave?.pause();
     const save = this.adminMode
       ? this.adminService.saveGameScenario(this.gameId, scenario, this.pendingAuthor?.id)
       : this.constructorService.saveScenario(this.gameId, scenario);
@@ -1014,9 +1219,15 @@ export class GameEditorComponent implements OnInit, OnDestroy {
         this.pendingAuthor = null;
         this.isSaving = false;
         this.snackbar.success("Сценарий сохранён");
+        if (!this.adminMode) {
+          // the server dropped the draft with the save; so goes this device's copy
+          this.localDrafts.remove(this.gameId);
+          this.loadDraft();
+        }
       },
       error: error => {
         this.isSaving = false;
+        this.draftAutosave?.resume();
         const backendError = readApiError(error);
         const reason = backendError?.text || backendError?.description || describeError(error);
         this.snackbar.errorWithDoc(
@@ -1027,8 +1238,12 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** True while the visible scenario differs from the last confirmed version. */
+  /** True while leaving would lose what the editor shows. With a draft that is
+   *  only what neither the server nor this device has kept yet. */
   private hasUnsavedScenarioChanges(): boolean {
+    if (this.draftAutosave) {
+      return this.isSaving || this.hasPendingYamlChanges || !this.draftAutosave.isSynced();
+    }
     return this.isSaving
       || this.hasPendingYamlChanges
       || this.pendingAuthor !== null
@@ -1163,6 +1378,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     // The document may say things the engine will not take; show that now
     // rather than at the first attempt to save.
     this.validationErrors = validateScenario(this.buildScenario());
+    this.draftAutosave?.touch();
 
     if (this.missingFiles.length > 0) {
       this.snackbar.info(
@@ -1334,4 +1550,19 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     d.setHours(23, 0, 0, 0);
     return this.toLocalInput(d.toISOString());
   }
+}
+
+function formatDraftTime(iso: string | null | undefined): string {
+  if (!iso) {
+    return "";
+  }
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) {
+    return "";
+  }
+  const time = at.toLocaleTimeString("ru-RU", {hour: "2-digit", minute: "2-digit"});
+  if (at.toDateString() === new Date().toDateString()) {
+    return time;
+  }
+  return `${at.toLocaleDateString("ru-RU", {day: "numeric", month: "short"})} ${time}`;
 }

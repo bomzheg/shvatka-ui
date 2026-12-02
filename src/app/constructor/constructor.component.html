@@ -44,6 +44,9 @@
             <a [routerLink]="['/games/constructor', game.id]">
               <div class="game-name"><span>{{ game.name }}</span></div>
               <div class="game-status">{{ statusLabel(game.status) }}</div>
+              @if (draftLabel(game); as label) {
+                <div class="draft-chip">{{ label }}</div>
+              }
             </a>
           </li>
         }

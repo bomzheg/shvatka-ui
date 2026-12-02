@@ -21,7 +21,16 @@ describe('api-error', () => {
       text: 'wrong key',
       description: 'Это не ключ',
       docUrl: DOC_URL,
+      properties: {},
     });
+  });
+
+  it('reads the properties an error carries', () => {
+    const error = readApiError(response({
+      type: 'GameDraftConflict',
+      properties: {draft_version: 7},
+    }));
+    expect(error?.properties).toEqual({draft_version: 7});
   });
 
   it('reads an error the backend gave no doc page', () => {

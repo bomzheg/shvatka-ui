@@ -12,6 +12,7 @@ export interface ApiError {
   text: string;
   description: string;
   docUrl: string | null;
+  properties: Record<string, unknown>;
 }
 
 /** Reads the backend error body out of a failed response, if it has one. */
@@ -24,6 +25,9 @@ export function readApiError(error: unknown): ApiError | null {
     text: typeof raw["text"] === "string" ? raw["text"] : "",
     description: typeof raw["description"] === "string" ? raw["description"] : "",
     docUrl: readDocUrl(raw["docUrl"]),
+    properties: raw["properties"] && typeof raw["properties"] === "object"
+      ? raw["properties"] as Record<string, unknown>
+      : {},
   };
 }
 

@@ -110,6 +110,15 @@ components are dumb/presentational pieces composed by larger feature components.
   and `relinkFileGuids` points the hints at the files of the game they land in,
   matching by name. `js-yaml` is imported dynamically and must stay out of the
   initial bundle.
+- **The constructor autosaves a server draft** (engine SHEP-0016). The form is
+  written to `/games/my/{id}/draft` 3 s after the last interaction by
+  `DraftAutosave` (`constructor/draft-autosave.ts`), carrying the draft
+  `version` as an optimistic lock (409 → the conflict banner). Only «Сохранить
+  сценарий» turns it into levels. `localStorage` (`LocalDraftStore`) holds a
+  draft only while the server can't be reached (no answer or 5xx — never a
+  4xx), and logout clears it. Admin mode has no drafts. The editor calls
+  `touch()` on any interaction and the autosave compares a snapshot — don't
+  wire change tracking into individual fields.
 - **Runtime configuration** comes from `window.env` (`environment.ts`), populated
   at container start by nginx (`envsubst` over `assets/env.template.js`). Do **not**
   hardcode API/CDN/bot values; read them through `ShvatkaConfig`. Local dev values

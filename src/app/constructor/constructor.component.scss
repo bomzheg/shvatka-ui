@@ -115,3 +115,14 @@ label {
 .empty-state {
   color: var(--app-muted-text);
 }
+
+.draft-chip {
+  grid-column: 1 / -1;
+  justify-self: start;
+  font-size: 0.8rem;
+  color: var(--app-muted-text);
+  border: 1px dashed var(--app-border);
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}

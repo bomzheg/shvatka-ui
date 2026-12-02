@@ -25,6 +25,28 @@ export interface MyGame {
   status: string;
   start_at: string | null;
   number: number | null;
+  draft_updated_at?: string | null;
+}
+
+export interface GameDraft {
+  payload: ScenarioPayload;
+  version: number;
+  base_scenario_version: number;
+  updated_at: string;
+}
+
+export interface GameDraftState {
+  scenario_version: number;
+  is_stale: boolean;
+  draft: GameDraft | null;
+}
+
+export interface LocalDraft {
+  payload: ScenarioPayload;
+  /** The server draft version the edits were made over. */
+  base_version: number;
+  base_scenario_version: number;
+  saved_at: string;
 }
 
 /** Upload response of `POST /cdn/games/{id}/files`. */
