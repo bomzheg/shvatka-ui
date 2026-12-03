@@ -119,6 +119,11 @@ components are dumb/presentational pieces composed by larger feature components.
   4xx), and logout clears it. Admin mode has no drafts. The editor calls
   `touch()` on any interaction and the autosave compares a snapshot — don't
   wire change tracking into individual fields.
+- **The editor shows how it differs from the saved scenario** the same way: a
+  snapshot compared on interaction (`scenario-diff.ts`), levels matched by id,
+  fields and blocks highlighted, a collapsed level marked in its caption, and a
+  one-column YAML diff (`line-diff.ts`) on demand. A new field of the level
+  form needs a flag in `LevelDiff` to be highlighted.
 - **Runtime configuration** comes from `window.env` (`environment.ts`), populated
   at container start by nginx (`envsubst` over `assets/env.template.js`). Do **not**
   hardcode API/CDN/bot values; read them through `ShvatkaConfig`. Local dev values

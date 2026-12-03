@@ -75,6 +75,9 @@
               <p class="warn">Сценарий изменили в другом месте (бот, импорт) после начала черновика — сохранение перезапишет эти изменения.</p>
             }
             <div class="draft-notice-actions">
+              @if (scenarioDiff?.hasChanges) {
+                <button type="button" class="ghost-button" (click)="openYamlDiff()">Показать изменения</button>
+              }
               <button type="button" class="ghost-button danger" (click)="discardDraft()">Сбросить черновик</button>
             </div>
           </div>
@@ -99,6 +102,7 @@
       <label for="gameName">Название игры</label>
       <div class="name-row">
         <input id="gameName" type="text" [(ngModel)]="name" [disabled]="!isEditable"
+               [class.diff-changed]="nameChanged"
                (keydown.enter)="renameGame()" />
         @if (!adminMode) {
           <button type="button" class="primary" (click)="renameGame()" [disabled]="!canRename">
@@ -173,6 +177,34 @@
         </div>
       </div>
 
+      @if (scenarioDiff?.hasChanges) {
+        <div class="changes-bar" id="scenario-changes">
+          <div class="changes-summary">
+            <span>Отличается от сохранённого сценария: {{ changesSummary }}.</span>
+            <label class="changes-toggle">
+              <input type="checkbox" [(ngModel)]="showChanges" /> подсветка
+            </label>
+            <button type="button" class="ghost-button" (click)="toggleYamlDiff()">
+              {{ isYamlDiffOpen ? "Скрыть YAML" : "Изменения в YAML" }}
+            </button>
+          </div>
+          @if (scenarioDiff?.deletedLevelIds?.length) {
+            <p class="changes-deleted">Удалены уровни: {{ scenarioDiff?.deletedLevelIds?.join(", ") }}</p>
+          }
+          @if (isYamlDiffOpen) {
+            <div class="yaml-diff" aria-label="Изменения в YAML">
+              @for (row of yamlDiff; track $index) {
+                @if (row.kind === "gap") {
+                  <div class="yaml-diff-gap">… без изменений: {{ row.count }} стр.</div>
+                } @else {
+                  <div class="yaml-diff-line" [class.add]="row.kind === 'add'" [class.del]="row.kind === 'del'"><span class="yaml-diff-sign">{{ row.kind === "add" ? "+" : row.kind === "del" ? "−" : " " }}</span>{{ row.text }}</div>
+                }
+              }
+            </div>
+          }
+        </div>
+      }
+
       @if (levels.length > 0) {
         <details class="graph-spoiler">
           <summary>Граф переходов</summary>
@@ -195,6 +227,8 @@
       <div cdkDropList (cdkDropListDropped)="onLevelDrop($event)">
       @for (level of levels; track level; let li = $index) {
         <details class="level-card" cdkDrag [cdkDragDisabled]="!isEditable || anyLevelExpanded()"
+                 [class.diff-changed]="levelDiff(li)?.changed && !levelDiff(li)?.isNew"
+                 [class.diff-new]="levelDiff(li)?.isNew"
                  [attr.id]="'scn-level-' + level.id"
                  [open]="level.expanded" (toggle)="onLevelToggle(level, $event)">
           <summary class="level-summary">
@@ -204,6 +238,15 @@
                       (click)="$event.preventDefault(); $event.stopPropagation()"></span>
               }
               <span class="level-title">#{{ li + 1 }} ({{ level.id }})</span>
+              @if (levelDiff(li); as diff) {
+                @if (diff.isNew) {
+                  <span class="diff-badge new">новый</span>
+                } @else if (diff.moved) {
+                  <span class="diff-badge">перемещён</span>
+                } @else if (diff.changed) {
+                  <span class="diff-badge">изменён</span>
+                }
+              }
             </span>
             <span class="level-stats">
               <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.key"/> условий: {{ conditionsCount(level) }}
@@ -236,6 +279,7 @@
               <input type="text" [ngModel]="level.winKeysText"
                      (ngModelChange)="level.winKeysText = upperKeys($event)"
                      [disabled]="!isEditable" placeholder="например: SH123 SH321"
+                     [class.diff-changed]="levelDiff(li)?.winKeys && !levelDiff(li)?.isNew"
                      [class.invalid]="!areKeysOk(level.winKeysText)" />
               @if (!areKeysOk(level.winKeysText)) {
                 <span class="field-error">Ключ начинается с SH или СХ, дальше только заглавные буквы и цифры (например SH123, СХКЛЮЧ).</span>
@@ -246,6 +290,7 @@
             <div class="sub-block">
               <label><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.autoFinish"/> Время автозавершения уровня (минуты; пусто — нет)</label>
               <input class="time-input" type="number" min="0" [(ngModel)]="level.autoFinishTime" [disabled]="!isEditable"
+                     [class.diff-changed]="levelDiff(li)?.autoFinish && !levelDiff(li)?.isNew"
                      [class.invalid]="level.autoFinishTime != null && level.autoFinishTime < 0" />
               @if (level.autoFinishTime != null && level.autoFinishTime < 0) {
                 <span class="field-error">Время не может быть отрицательным.</span>
@@ -268,8 +313,11 @@
                     <button type="button" class="ghost-button" (click)="addKeyCondition(level)">+ Ключ</button>
                   }
                 </div>
+                @if (levelDiff(li)?.removed?.keyConditions; as removed) {
+                  <p class="diff-removed">Удалено по сравнению с сохранённым: {{ removed }}</p>
+                }
                 @for (c of level.keyConditions; track c; let ci = $index) {
-                  <div class="condition">
+                  <div class="condition" [class.diff-block]="levelDiff(li)?.keyConditions?.[ci] && !levelDiff(li)?.isNew">
                     <div class="condition-head">
                       <input type="text" [ngModel]="c.keysText"
                              (ngModelChange)="c.keysText = upperKeys($event)"
@@ -306,8 +354,11 @@
                     <button type="button" class="ghost-button" (click)="addTimerCondition(level)">+ Таймер</button>
                   }
                 </div>
+                @if (levelDiff(li)?.removed?.timerConditions; as removed) {
+                  <p class="diff-removed">Удалено по сравнению с сохранённым: {{ removed }}</p>
+                }
                 @for (c of level.timerConditions; track c; let ci = $index) {
-                  <div class="condition">
+                  <div class="condition" [class.diff-block]="levelDiff(li)?.timerConditions?.[ci] && !levelDiff(li)?.isNew">
                     <div class="condition-head">
                       <label class="inline-label">Минута</label>
                       <input class="time-input" type="number" min="0" [(ngModel)]="c.action_time" [disabled]="!isEditable"
@@ -344,8 +395,11 @@
                 }
               </div>
 
+              @if (levelDiff(li)?.removed?.timeHints; as removed) {
+                <p class="diff-removed">Удалено по сравнению с сохранённым: {{ removed }}</p>
+              }
               @for (th of level.time_hints; track th; let ti = $index) {
-                <div class="time-hint">
+                <div class="time-hint" [class.diff-block]="levelDiff(li)?.timeHints?.[ti] && !levelDiff(li)?.isNew">
                   <div class="time-row">
                     <span class="inline-label">подсказка в</span>
                     <input class="time-input" type="number" min="0" [(ngModel)]="th.time" [disabled]="!isEditable"

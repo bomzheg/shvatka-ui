@@ -576,3 +576,110 @@ input.time-input {
   font-size: 0.85rem;
   color: var(--app-muted-text);
 }
+
+// Differences from the saved scenario
+$diff-changed: #e6a700;
+$diff-new: #2e9d4f;
+$diff-removed: #c62828;
+
+input.diff-changed {
+  border-color: $diff-changed;
+  background: color-mix(in srgb, var(--app-surface) 82%, $diff-changed);
+}
+
+.diff-block {
+  box-shadow: inset 4px 0 0 $diff-changed;
+  background: color-mix(in srgb, var(--app-surface) 92%, $diff-changed);
+}
+
+.level-card.diff-changed > .level-summary {
+  box-shadow: inset 4px 0 0 $diff-changed;
+}
+
+.level-card.diff-new > .level-summary {
+  box-shadow: inset 4px 0 0 $diff-new;
+}
+
+.diff-badge {
+  margin-left: 0.5rem;
+  font-size: 0.75rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  color: #7a5600;
+  background: color-mix(in srgb, var(--app-surface) 70%, $diff-changed);
+}
+
+.diff-badge.new {
+  color: #1b5e2f;
+  background: color-mix(in srgb, var(--app-surface) 70%, $diff-new);
+}
+
+.diff-removed,
+.changes-deleted {
+  margin: 0.25rem 0;
+  font-size: 0.85rem;
+  color: $diff-removed;
+}
+
+.changes-bar {
+  @include cm.surface-card(12px, 0.7rem);
+  margin: 0.5rem 0 0.75rem;
+  border-left: 4px solid $diff-changed;
+}
+
+.changes-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.changes-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+}
+
+.yaml-diff {
+  margin-top: 0.6rem;
+  max-height: 60vh;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+}
+
+.yaml-diff-line {
+  // indentation is the structure of yaml: scroll sideways rather than wrap
+  white-space: pre;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 0.5rem;
+}
+
+.yaml-diff-line.add {
+  background: color-mix(in srgb, var(--app-surface) 78%, $diff-new);
+}
+
+.yaml-diff-line.del {
+  background: color-mix(in srgb, var(--app-surface) 78%, $diff-removed);
+}
+
+.yaml-diff-sign {
+  display: inline-block;
+  width: 1.2em;
+  user-select: none;
+  color: var(--app-muted-text);
+}
+
+.yaml-diff-gap {
+  padding: 0.15rem 0.5rem;
+  color: var(--app-muted-text);
+  background: color-mix(in srgb, var(--app-surface) 94%, var(--app-text));
+  font-style: italic;
+}
