@@ -117,7 +117,7 @@ function parts(level: LevelPayload): LevelParts {
         winKeys.push(...(condition.keys ?? []));
         break;
       case ScenarioConditionType.effectsKey:
-        keyConditions.push(JSON.stringify(condition));
+        keyConditions.push(JSON.stringify({...condition, keys: [...(condition.keys ?? [])].sort()}));
         break;
       case ScenarioConditionType.effectsTimer:
         if (condition.effects?.level_up && !autoFinish) {
@@ -128,8 +128,10 @@ function parts(level: LevelPayload): LevelParts {
         break;
     }
   }
+  // keys are a set to the engine; drafts written while it shuffled them must
+  // not read as changed
   return {
-    winKeys: winKeys.join(" "),
+    winKeys: [...winKeys].sort().join(" "),
     autoFinish,
     keyConditions,
     timerConditions,

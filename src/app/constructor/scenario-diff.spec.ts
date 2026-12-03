@@ -74,6 +74,19 @@ describe("diffScenario", () => {
     expect(diff.levels.map(l => l.moved)).toEqual([false, false, true, true, false]);
   });
 
+  it("ignores the order of keys", () => {
+    const saved = scenario([level("a", {keys: ["SH1", "SH2"], bonusKeys: []})]);
+    saved.levels[0].conditions.push({type: "EFFECTS_KEY", keys: ["SHB", "SHA"],
+      effects: {id: "e", hints: [], bonus_minutes: 5, level_up: false, next_level: null}} as any);
+    const current = JSON.parse(JSON.stringify(saved)) as ScenarioPayload;
+    (current.levels[0].conditions[0] as any).keys = ["SH2", "SH1"];
+    (current.levels[0].conditions[1] as any).keys = ["SHA", "SHB"];
+
+    const diff = diffScenario(saved, current);
+
+    expect(diff.hasChanges).toBeFalse();
+  });
+
   it("notices a renamed game", () => {
     const diff = diffScenario(scenario([level("a")], "old"), scenario([level("a")], "new"));
     expect(diff.name).toBeTrue();
