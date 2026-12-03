@@ -39,6 +39,49 @@
       <p class="warn">Режим администратора: изменения сценария завершённой игры применяются сразу и видны всем.</p>
     }
 
+    @if (draftAutosave?.conflict; as conflict) {
+      <div class="draft-notice draft-conflict" role="alert">
+        <p>Черновик изменён в другой вкладке или на другом устройстве{{ conflict.updatedAt ? " в " + formatDraftTime(conflict.updatedAt) : "" }}.</p>
+        <div class="draft-notice-actions">
+          <button type="button" class="ghost-button" (click)="reloadDraft()">Загрузить тот черновик</button>
+          <button type="button" class="ghost-button danger" (click)="overwriteDraft()">Перезаписать своим</button>
+        </div>
+      </div>
+    } @else if (draftNotice) {
+      @if (draftNotice; as notice) {
+        @if (notice.kind === "choice") {
+          <div class="draft-notice" role="status">
+            <p>
+              На этом устройстве есть черновик от {{ formatDraftTime(notice.local.saved_at) }}, который не дошёл до сервера.
+              @if (notice.server) {
+                На сервере за это время сохранили другой — от {{ formatDraftTime(notice.server.updated_at) }}; сейчас открыт он.
+              }
+            </p>
+            <div class="draft-notice-actions">
+              <button type="button" class="ghost-button" (click)="chooseLocalDraft()">Взять черновик с этого устройства</button>
+              <button type="button" class="ghost-button" (click)="chooseServerDraft()">
+                {{ notice.server ? "Оставить черновик с сервера" : "Отбросить черновик с этого устройства" }}
+              </button>
+            </div>
+          </div>
+        } @else {
+          <div class="draft-notice" role="status">
+            <p>
+              Открыт {{ notice.kind === "local" ? "черновик с этого устройства" : "черновик" }}
+              от {{ formatDraftTime(draftAutosave?.savedAt ?? (notice.kind === "local" ? notice.savedAt : notice.updatedAt)) }}.
+              Игроки и бот видят сохранённый сценарий, пока черновик не сохранят.
+            </p>
+            @if (notice.stale) {
+              <p class="warn">Сценарий изменили в другом месте (бот, импорт) после начала черновика — сохранение перезапишет эти изменения.</p>
+            }
+            <div class="draft-notice-actions">
+              <button type="button" class="ghost-button danger" (click)="discardDraft()">Сбросить черновик</button>
+            </div>
+          </div>
+        }
+      }
+    }
+
     @if (!adminMode) {
       <!-- Planned start -->
       <div class="block">
@@ -503,6 +546,9 @@
         <button type="button" class="primary" (click)="save()" [disabled]="isSaving">
           {{ isSaving ? "Сохраняем..." : "Сохранить сценарий" }}
         </button>
+        @if (draftStatusText; as draftStatus) {
+          <span class="draft-status" aria-live="polite">{{ draftStatus }}</span>
+        }
       </div>
     }
   }

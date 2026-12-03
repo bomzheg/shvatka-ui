@@ -15,6 +15,7 @@ import {DebugLogService} from "../debug/debug-log.service";
 import {GameRelease} from "../domain/game.models";
 import {HttpAdapter} from "../http/http.adapter";
 import {ShareService} from "../share/share.service";
+import {LocalDraftStore} from "../constructor/local-draft.store";
 
 type CountdownUnit = "days" | "hours" | "minutes" | "seconds";
 
@@ -65,6 +66,7 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
     private debugLog: DebugLogService,
     private http: HttpAdapter,
     private shareService: ShareService,
+    private localDrafts: LocalDraftStore,
   ) {
     this.window = this._document.defaultView;
     this.tg = (this.window as any)?.Telegram;
@@ -84,6 +86,8 @@ export class HeaderComponent implements OnInit, AfterViewInit, OnDestroy {
         this.authService.logout().subscribe({
           next: () => {
             this.userService.clearUser();
+            // another account may use this browser next
+            this.localDrafts.clearAll();
             this.logDebugInfo("success: logout");
           },
           error: error => this.logDebugError("logout", error),

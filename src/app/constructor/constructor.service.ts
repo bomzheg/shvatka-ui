@@ -6,6 +6,8 @@ import {environment} from "../../environments/environment";
 import {Page} from "../games/games.service";
 import {FullGame, GameRelease} from "../domain/game.models";
 import {
+  GameDraft,
+  GameDraftState,
   HintPayload,
   MyGame,
   ScenarioPayload,
@@ -48,6 +50,29 @@ export class ConstructorService {
    */
   renameGame(id: number, name: string): Observable<MyGame> {
     return this.http.put<MyGame>(`/games/my/${id}/name`, {name});
+  }
+
+  getDraft(id: number): Observable<GameDraftState> {
+    return this.http.get<GameDraftState>(`/games/my/${id}/draft`);
+  }
+
+  /** Write the draft over `version` (0 when there is none yet); 409 when it
+   *  was written elsewhere in between. */
+  saveDraft(
+    id: number,
+    payload: ScenarioPayload,
+    version: number,
+    baseScenarioVersion: number,
+  ): Observable<GameDraft> {
+    return this.http.put<GameDraft>(`/games/my/${id}/draft`, {
+      payload,
+      version,
+      base_scenario_version: baseScenarioVersion,
+    });
+  }
+
+  discardDraft(id: number): Observable<void> {
+    return this.http.del<void>(`/games/my/${id}/draft`);
   }
 
   /** Replace the whole scenario. */

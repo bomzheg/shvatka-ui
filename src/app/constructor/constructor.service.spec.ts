@@ -50,6 +50,27 @@ describe('ConstructorService', () => {
     expect(renamed?.name).toBe('новое имя');
   });
 
+  it('reads, writes and discards the draft of a game', () => {
+    const payload = {name: 'g', __model_version__: 1, levels: [], files: []};
+
+    service.getDraft(42).subscribe();
+    const read = httpMock.expectOne(req => req.url.endsWith('/games/my/42/draft'));
+    expect(read.request.method).toBe('GET');
+    expect(read.request.withCredentials).toBeTrue();
+    read.flush({scenario_version: 3, is_stale: false, draft: null});
+
+    service.saveDraft(42, payload, 2, 3).subscribe();
+    const write = httpMock.expectOne(req => req.url.endsWith('/games/my/42/draft'));
+    expect(write.request.method).toBe('PUT');
+    expect(write.request.body).toEqual({payload, version: 2, base_scenario_version: 3});
+    write.flush({payload, version: 3, base_scenario_version: 3, updated_at: '2026-12-02T12:00:00+00:00'});
+
+    service.discardDraft(42).subscribe();
+    const discard = httpMock.expectOne(req => req.url.endsWith('/games/my/42/draft'));
+    expect(discard.request.method).toBe('DELETE');
+    discard.flush(null);
+  });
+
   it('downloads the game as a zip package', () => {
     let received: Blob | undefined;
     service.exportZip(42).subscribe(blob => received = blob);

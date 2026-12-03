@@ -9,6 +9,7 @@ import {
   STATUS_LABELS,
 } from "./constructor.models";
 import {UserService} from "../auth/user.service";
+import {LocalDraftStore} from "./local-draft.store";
 import {SnackbarService} from "../snackbar/snackbar.service";
 
 @Component({
@@ -30,7 +31,16 @@ export class ConstructorComponent implements OnInit {
     private userService: UserService,
     private snackbar: SnackbarService,
     private router: Router,
+    private localDrafts: LocalDraftStore,
   ) {
+  }
+
+  /** A draft only on this device is named too, so it isn't forgotten there. */
+  draftLabel(game: MyGame): string | null {
+    if (game.draft_updated_at) {
+      return `черновик · ${formatShortDateTime(game.draft_updated_at)}`;
+    }
+    return this.localDrafts.get(game.id) ? "черновик на этом устройстве" : null;
   }
 
   async ngOnInit() {
@@ -121,4 +131,12 @@ export class ConstructorComponent implements OnInit {
       },
     });
   }
+}
+
+function formatShortDateTime(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) {
+    return "";
+  }
+  return at.toLocaleString("ru-RU", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
 }

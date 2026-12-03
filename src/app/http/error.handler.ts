@@ -11,6 +11,9 @@ import {readApiError} from "./api-error";
 export class GlobalErrorHandler implements ErrorHandler {
   private readonly knownErrorTranslations: Record<string, string> = {
     InvalidKey: "Неверный ключ",
+    GameDraftConflict: "Черновик изменён в другом месте",
+    GameDraftNotCorrect: "Черновик не похож на сценарий",
+    GameDraftTooLarge: "Черновик слишком большой",
     RequestNotPending: "Этот запрос уже обработан",
     RequestPermissionError: "Недостаточно прав, чтобы ответить на этот запрос",
     RequestNotFound: "Запрос не найден",
