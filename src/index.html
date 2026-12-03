@@ -11,7 +11,10 @@
       const isTg = params.get('tg') === 'true';
       if (isTg) {
         const script = document.createElement('script');
-        script.src = 'https://telegram.org/js/telegram-web-app.js';
+        // Served from our own bundle: telegram.org is slow or unreachable for
+        // some players, and the mini app login waits for this script.
+        // Refresh with tools/update-telegram-web-app.sh.
+        script.src = 'assets/vendor/telegram-web-app.js';
         script.async = false;
         const firstScript = document.getElementsByTagName('script')[0];
         firstScript.parentNode.insertBefore(script, firstScript);
