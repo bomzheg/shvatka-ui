@@ -1,0 +1,82 @@
+import {diffScenario} from "./scenario-diff";
+import {LevelPayload, ScenarioPayload} from "./constructor.models";
+
+function level(id: string, opts: {keys?: string[]; finish?: number; bonusKeys?: string[]; hints?: string[]} = {}): LevelPayload {
+  const conditions: any[] = [{type: "WIN_KEY", keys: opts.keys ?? ["SH1"]}];
+  if (opts.finish != null) {
+    conditions.push({type: "EFFECTS_TIMER", action_time: opts.finish,
+      effects: {id: "f", hints: [], bonus_minutes: 0, level_up: true, next_level: null}});
+  }
+  for (const key of opts.bonusKeys ?? []) {
+    conditions.push({type: "EFFECTS_KEY", keys: [key],
+      effects: {id: key, hints: [], bonus_minutes: 5, level_up: false, next_level: null}});
+  }
+  return {
+    id,
+    __model_version__: 1,
+    conditions,
+    time_hints: (opts.hints ?? ["загадка"]).map((text, i) => ({time: i * 10, hint: [{type: "text", text}]})) as any,
+  };
+}
+
+function scenario(levels: LevelPayload[], name = "игра"): ScenarioPayload {
+  return {name, __model_version__: 1, levels, files: []};
+}
+
+describe("diffScenario", () => {
+  it("finds nothing in an untouched scenario", () => {
+    const s = scenario([level("a"), level("b")]);
+    const diff = diffScenario(s, JSON.parse(JSON.stringify(s)));
+    expect(diff.hasChanges).toBeFalse();
+    expect(diff.levels.map(l => l.changed)).toEqual([false, false]);
+  });
+
+  it("marks the fields and blocks that changed", () => {
+    const saved = scenario([level("a", {keys: ["SH1"], finish: 60, bonusKeys: ["SHB1", "SHB2"], hints: ["one", "two"]})]);
+    const current = scenario([level("a", {keys: ["SH2"], finish: 60, bonusKeys: ["SHB1", "SHB3"], hints: ["one", "TWO"]})]);
+
+    const [diff] = diffScenario(saved, current).levels;
+
+    expect(diff.winKeys).toBeTrue();
+    expect(diff.autoFinish).toBeFalse();
+    expect(diff.keyConditions).toEqual([false, true]);
+    expect(diff.timeHints).toEqual([false, true]);
+    expect(diff.changed).toBeTrue();
+  });
+
+  it("counts blocks that are gone from a level", () => {
+    const saved = scenario([level("a", {bonusKeys: ["SHB1", "SHB2"], hints: ["one", "two", "three"]})]);
+    const current = scenario([level("a", {bonusKeys: ["SHB1"], hints: ["one"]})]);
+
+    const [diff] = diffScenario(saved, current).levels;
+
+    expect(diff.removed).toEqual({keyConditions: 1, timerConditions: 0, timeHints: 2});
+    expect(diff.changed).toBeTrue();
+  });
+
+  it("matches levels by id: new and deleted ones, the rest untouched", () => {
+    const saved = scenario([level("a"), level("b"), level("c")]);
+    const current = scenario([level("a"), level("new"), level("c")]);
+
+    const diff = diffScenario(saved, current);
+
+    expect(diff.levels.map(l => l.isNew)).toEqual([false, true, false]);
+    expect(diff.levels.map(l => l.changed)).toEqual([false, true, false]);
+    expect(diff.deletedLevelIds).toEqual(["b"]);
+  });
+
+  it("moves only the levels whose order changed", () => {
+    const saved = scenario([level("a"), level("b"), level("c"), level("d")]);
+    const current = scenario([level("x"), level("a"), level("c"), level("b"), level("d")]);
+
+    const diff = diffScenario(saved, current);
+
+    expect(diff.levels.map(l => l.moved)).toEqual([false, false, true, true, false]);
+  });
+
+  it("notices a renamed game", () => {
+    const diff = diffScenario(scenario([level("a")], "old"), scenario([level("a")], "new"));
+    expect(diff.name).toBeTrue();
+    expect(diff.hasChanges).toBeTrue();
+  });
+});

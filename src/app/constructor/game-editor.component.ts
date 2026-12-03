@@ -53,6 +53,8 @@ import {
 } from "./scenario-yaml";
 import {UploadPromptService} from "./upload-prompt.service";
 import {DraftAutosave} from "./draft-autosave";
+import {diffScenario, LevelDiff, ScenarioDiff} from "./scenario-diff";
+import {DiffRow, diffLines, foldUnchanged} from "./line-diff";
 import {LocalDraftStore} from "./local-draft.store";
 import {SnackbarService} from "../snackbar/snackbar.service";
 import {AdminService} from "../admin/admin.service";
@@ -181,6 +183,13 @@ export class GameEditorComponent implements OnInit, OnDestroy {
   draftAutosave: DraftAutosave | undefined;
   draftNotice: DraftNotice | null = null;
 
+  /** The editor against the saved scenario; null until a scenario is loaded. */
+  scenarioDiff: ScenarioDiff | null = null;
+  showChanges = true;
+  isYamlDiffOpen = false;
+  yamlDiff: DiffRow[] = [];
+  private diffTimer: ReturnType<typeof setTimeout> | undefined;
+
   private routeSubscription: Subscription | undefined;
 
   constructor(
@@ -208,6 +217,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.diffTimer);
     this.draftAutosave?.flush();
     this.draftAutosave?.dispose();
     this.objectUrls.forEach(url => URL.revokeObjectURL(url));
@@ -245,6 +255,74 @@ export class GameEditorComponent implements OnInit, OnDestroy {
   @HostListener("pointerup")
   onEditorInteraction(): void {
     this.draftAutosave?.touch();
+    this.scheduleDiff();
+  }
+
+  levelDiff(index: number): LevelDiff | undefined {
+    return this.showChanges ? this.scenarioDiff?.levels[index] : undefined;
+  }
+
+  get nameChanged(): boolean {
+    return this.showChanges && !!this.scenarioDiff?.name;
+  }
+
+  get changesSummary(): string {
+    const diff = this.scenarioDiff;
+    if (!diff) {
+      return "";
+    }
+    const changed = diff.levels.filter(l => l.changed && !l.isNew).length;
+    const added = diff.levels.filter(l => l.isNew).length;
+    return [
+      diff.name ? "название" : "",
+      changed ? `изменено уровней: ${changed}` : "",
+      added ? `добавлено: ${added}` : "",
+      diff.deletedLevelIds.length ? `удалено: ${diff.deletedLevelIds.length}` : "",
+    ].filter(Boolean).join(", ");
+  }
+
+  toggleYamlDiff(): void {
+    this.isYamlDiffOpen = !this.isYamlDiffOpen;
+    if (this.isYamlDiffOpen) {
+      this.refreshYamlDiff();
+    }
+  }
+
+  openYamlDiff(): void {
+    this.isYamlDiffOpen = true;
+    this.refreshYamlDiff();
+    setTimeout(() => document.getElementById("scenario-changes")?.scrollIntoView({behavior: "smooth"}));
+  }
+
+  private scheduleDiff(): void {
+    clearTimeout(this.diffTimer);
+    this.diffTimer = setTimeout(() => this.refreshDiff(), 250);
+  }
+
+  private refreshDiff(): void {
+    clearTimeout(this.diffTimer);
+    if (!this.savedScenario) {
+      this.scenarioDiff = null;
+      return;
+    }
+    this.scenarioDiff = diffScenario(this.savedScenario, this.buildScenario());
+    if (this.isYamlDiffOpen) {
+      this.refreshYamlDiff();
+    }
+  }
+
+  private refreshYamlDiff(): void {
+    const saved = this.savedScenario;
+    if (!saved) {
+      this.yamlDiff = [];
+      return;
+    }
+    Promise.all([scenarioToYaml(saved), scenarioToYaml(this.buildScenario())]).then(
+      ([before, after]) => {
+        this.yamlDiff = foldUnchanged(diffLines(before.split("\n"), after.split("\n")));
+      },
+      () => this.snackbar.error("Не удалось подготовить YAML"),
+    );
   }
 
   @HostListener("window:online")
@@ -337,6 +415,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     // serialized copy instead of letting an editor mutation alter the baseline.
     this.savedScenario = JSON.parse(JSON.stringify(this.buildScenario())) as ScenarioPayload;
     this.hasPendingYamlChanges = false;
+    this.refreshDiff();
   }
 
   /** Merge two file lists by guid; entries in `existing` win (richer metadata). */
@@ -1031,6 +1110,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
         if (this.savedScenario) {
           this.savedScenario = {...this.savedScenario, name: renamed.name};
         }
+        this.refreshDiff();
         this.snackbar.success("Игра переименована");
       },
       error: () => {
@@ -1192,6 +1272,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
       this.files = this.mergeFiles(this.files, payload.files);
     }
     this.validationErrors = [];
+    this.refreshDiff();
   }
 
   save() {
@@ -1379,6 +1460,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     // rather than at the first attempt to save.
     this.validationErrors = validateScenario(this.buildScenario());
     this.draftAutosave?.touch();
+    this.refreshDiff();
 
     if (this.missingFiles.length > 0) {
       this.snackbar.info(

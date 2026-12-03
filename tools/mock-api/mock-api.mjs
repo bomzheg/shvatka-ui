@@ -99,9 +99,15 @@ const DRAFT = process.env.DRAFT ?? '';
 const SCENARIO_VERSION = 2;
 const drafts = {};
 if (DRAFT === '1') {
+  // the saved levels with a changed key, a reworded hint, a new level, and
+  // rainbow deleted — enough to show every kind of difference
+  const [pinky, flutter_, ] = levels.map(l => ({...structuredClone(l.scenario), __model_version__: 1}));
+  pinky.conditions[0] = winKey('СХПИНКИ2');
+  flutter_.time_hints[1] = hint(15, text('Какой-то шутник повесил на её доме вывеску «Трактир»'));
+  const twilight = {id: 'twilight', __model_version__: 1, conditions: [winKey('СХТВАЙЛАЙТ')],
+                    time_hints: [hint(0, text('Библиотека в дереве'))]};
   drafts[1] = {
-    payload: {name: 'Схватка это чудо', __model_version__: 1, files: [],
-              levels: [{id: 'pinky_pie', __model_version__: 1, conditions: [], time_hints: []}]},
+    payload: {name: 'Схватка это чудо', __model_version__: 1, files: [], levels: [pinky, twilight, flutter_]},
     version: 3, base_scenario_version: SCENARIO_VERSION, updated_at: iso(42),
   };
 }
