@@ -265,8 +265,15 @@
             <div class="level-head">
               <div class="level-id">
                 <label>ID уровня</label>
-                <input type="text" [(ngModel)]="level.id" [disabled]="!isEditable"
-                       [class.invalid]="!isLevelIdOk(level.id)" />
+                <div class="level-id-value">
+                  <code [class.invalid]="!isLevelIdOk(level.id)">{{ level.id || "—" }}</code>
+                  @if (isEditable) {
+                    <button type="button" class="ghost-button icon" (click)="openLevelRename(level)"
+                            title="Переименовать уровень">
+                      <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.edit"/>
+                    </button>
+                  }
+                </div>
                 @if (!isLevelIdOk(level.id)) {
                   <span class="field-error">Только латинские буквы, цифры, «_» и «-», без пробелов.</span>
                 }
@@ -607,3 +614,30 @@
     }
   }
 </section>
+
+@if (renamingLevel; as level) {
+  <div class="rename-overlay" (click)="cancelLevelRename()">
+    <form class="rename-dialog" (click)="$event.stopPropagation()" (ngSubmit)="confirmLevelRename()"
+          role="dialog" aria-modal="true" aria-labelledby="level-rename-title">
+      <h2 id="level-rename-title" class="rename-title">Переименовать уровень</h2>
+      <label for="level-rename-input">Новый ID уровня {{ level.id }}</label>
+      <input id="level-rename-input" type="text" name="levelId" autocomplete="off"
+             [(ngModel)]="renameLevelValue" [class.invalid]="levelRenameError !== null" />
+      @if (levelRenameError; as error) {
+        <span class="field-error">{{ error }}</span>
+      }
+      <label class="checkbox">
+        <input type="checkbox" name="levelRoutes" [(ngModel)]="renameLevelRoutes" />
+        Обновить переходы на этот уровень
+      </label>
+      <p class="hint-note">
+        Уровень сохранит свои файлы и историю. Переименование вступит в силу,
+        когда вы сохраните сценарий.
+      </p>
+      <div class="rename-actions">
+        <button type="button" class="ghost-button" (click)="cancelLevelRename()">Отмена</button>
+        <button type="submit" class="primary" [disabled]="levelRenameError !== null">Переименовать</button>
+      </div>
+    </form>
+  </div>
+}
