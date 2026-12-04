@@ -32,6 +32,7 @@ import {
   isHeicFile,
   isValidKey,
   isValidLevelId,
+  nextLevelId,
   parseKeys,
   SCENARIO_MODEL_VERSION,
   ScenarioPayload,
@@ -561,7 +562,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
   addLevel() {
     this.levels.push({
       expanded: true,
-      id: this.uniqueLevelId(),
+      id: nextLevelId(this.allLevelIds()),
       winKeysText: "",
       autoFinishTime: null,
       autoFinishEffects: this.newEffects(),
@@ -593,17 +594,6 @@ export class GameEditorComponent implements OnInit, OnDestroy {
 
   onLevelDrop(event: CdkDragDrop<EditorLevel[]>) {
     moveItemInArray(this.levels, event.previousIndex, event.currentIndex);
-  }
-
-  private uniqueLevelId(): string {
-    const existing = new Set(this.levels.map(l => l.id));
-    let n = this.levels.length + 1;
-    let id = `lvl_${this.gameId}_${n}`;
-    while (existing.has(id)) {
-      n += 1;
-      id = `lvl_${this.gameId}_${n}`;
-    }
-    return id;
   }
 
   allLevelIds(): string[] {

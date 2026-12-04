@@ -401,6 +401,18 @@ export function isValidLevelId(id: string): boolean {
   return LEVEL_ID_REGEX.test(id);
 }
 
+/** Default id for a new level: `lvl_<n>`, n = the position the level will take,
+ *  bumped past ids already in use. Level ids are unique per game (engine
+ *  SHEP-0017), so they need no game id in them. */
+export function nextLevelId(existingIds: readonly string[]): string {
+  const existing = new Set(existingIds);
+  let n = existingIds.length + 1;
+  while (existing.has(`lvl_${n}`)) {
+    n += 1;
+  }
+  return `lvl_${n}`;
+}
+
 /** Parse a free-text keys field (separated by spaces / commas / newlines)
  *  into a normalized, uppercased list of unique keys. */
 export function parseKeys(raw: string): string[] {
