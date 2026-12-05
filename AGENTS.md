@@ -172,7 +172,8 @@ components are dumb/presentational pieces composed by larger feature components.
 - `.github/workflows/build.yaml` builds and pushes a Docker image to Docker Hub on
   pushes to `master`/`test` and on `*.*.*` tags. **It does not run tests or build
   the app outside Docker** — a broken `npm test` won't fail CI today.
-- `.github/workflows/claude-code.yml` runs Claude Code on PRs / `@claude` comments.
+- `.github/workflows/claude-code.yml` runs Claude Code when `@claude` is mentioned in
+  an issue, a comment or a review (auth: `CLAUDE_CODE_OAUTH_TOKEN` secret).
 - The `Dockerfile` writes `src/assets/frontend-version.json` (vcs hash/name, commit
   & build timestamps) which the footer displays via `VersionService`.
 
