@@ -1,10 +1,24 @@
+# Mention @claude in an issue (title/body), an issue or PR comment, or a PR
+# review to have Claude Code work on it: implement the issue and open a PR,
+# answer a question, or push fixes to a PR.
+#
+# Auth uses a Claude subscription (Pro/Max) instead of API credits:
+# run `claude setup-token` locally and store the result as the
+# CLAUDE_CODE_OAUTH_TOKEN repository secret.
+#
+# Only users with write access to the repository can trigger it
+# (claude-code-action checks this itself).
 name: Claude Code
 
 on:
-  pull_request:
-    types: [opened, synchronize]
+  issues:
+    types: [opened, assigned]
   issue_comment:
     types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
 
 permissions:
   contents: write
@@ -13,14 +27,32 @@ permissions:
   id-token: write
   actions: read
 
+concurrency:
+  group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
 jobs:
   claude:
+    if: >-
+      (github.event_name == 'issues'
+        && (contains(github.event.issue.title, '@claude') || contains(github.event.issue.body, '@claude')))
+      || (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude'))
+      || (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude'))
+      || (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude'))
     runs-on: ubuntu-latest
-    if: contains(github.event.comment.body, '@claude')
-
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # Let Claude build the app (see AGENTS.md).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.11.0'
+          cache: npm
+      - run: npm ci
 
       - uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
