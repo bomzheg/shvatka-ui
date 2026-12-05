@@ -124,6 +124,12 @@ components are dumb/presentational pieces composed by larger feature components.
   fields and blocks highlighted, a collapsed level marked in its caption, and a
   one-column YAML diff (`line-diff.ts`) on demand. A new field of the level
   form needs a flag in `LevelDiff` to be highlighted.
+- **A level is renamed through its modal, never by editing the id in place**
+  (engine SHEP-0017 phase 3). The scenario names levels and nothing else, so
+  the editor records each rename of a saved level in `__changes__.level_rename`
+  (`constructor/level-rename.ts`): it travels in the draft and with the save,
+  and the server keeps the renamed level's row instead of making it a free
+  one. The YAML export leaves it out; an import replaces it.
 - **Runtime configuration** comes from `window.env` (`environment.ts`), populated
   at container start by nginx (`envsubst` over `assets/env.template.js`). Do **not**
   hardcode API/CDN/bot values; read them through `ShvatkaConfig`. Local dev values

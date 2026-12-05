@@ -53,6 +53,13 @@ function scenario(): ScenarioPayload {
 }
 
 describe("scenarioToYaml", () => {
+  it("leaves the level renames out: they only mean something to their own game", async () => {
+    const withRenames = {...scenario(), __changes__: {level_rename: [{old: "x", new: "lvl_1"}]}};
+    const yaml = await scenarioToYaml(withRenames);
+    expect(yaml).not.toContain("__changes__");
+    expect(withRenames.__changes__).toBeDefined();
+  });
+
   it("writes a document that reads back as the same scenario", async () => {
     const yaml = await scenarioToYaml(scenario());
 

@@ -1,6 +1,7 @@
 import {HintType, ScenarioConditionType, SPOILER_HINT_TYPES} from "../domain/game.models";
 import {HttpErrorResponse} from "@angular/common/http";
 import {readApiError} from "../http/api-error";
+import type {ScenarioChanges} from "./level-rename";
 
 // The spoilerable types live with the model: the read-only hint view needs the
 // same list, and it must not drift from the editor's copy.
@@ -278,6 +279,9 @@ export interface ScenarioPayload {
   __model_version__: number;
   levels: LevelPayload[];
   files: FilePayload[];
+  /** What the document alone can't say: level renames (`level-rename.ts`).
+   *  Kept in the draft and sent with a save; never part of a YAML export. */
+  __changes__?: ScenarioChanges;
 }
 
 export const HINT_TYPE_LABELS: Record<HintType, string> = {
