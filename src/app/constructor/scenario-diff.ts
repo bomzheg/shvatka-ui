@@ -6,6 +6,8 @@ import {LevelPayload, ScenarioPayload} from "./constructor.models";
  *  level had past the editor's end of each list. */
 export interface LevelDiff {
   isNew: boolean;
+  /** The saved name of a level renamed since the save, or null. */
+  renamedFrom: string | null;
   moved: boolean;
   winKeys: boolean;
   autoFinish: boolean;
@@ -32,7 +34,11 @@ interface LevelParts {
   timeHints: string[];
 }
 
-/** Levels are matched by id: a renamed id reads as one level deleted and one added. */
+/**
+ * Levels are matched by id, through the renames the current scenario records
+ * in `__changes__` (level-rename.ts): a renamed level is compared with the
+ * saved level it continues, and a name renamed away is free for a new level.
+ */
 export function diffScenario(saved: ScenarioPayload, current: ScenarioPayload): ScenarioDiff {
   const savedById = new Map<string, {level: LevelPayload; index: number}>();
   saved.levels.forEach((level, index) => {
@@ -40,16 +46,29 @@ export function diffScenario(saved: ScenarioPayload, current: ScenarioPayload): 
       savedById.set(level.id, {level, index});
     }
   });
-  const currentIds = new Set(current.levels.map(level => level.id));
-  const movedIds = movedLevelIds(saved.levels, current.levels);
+  const renames = current.__changes__?.level_rename ?? [];
+  const renamedFrom = new Map(renames.map(r => [r.new, r.old]));
+  const renamedAway = new Set(renames.map(r => r.old));
+  // the saved id each current level continues, or null for a new one
+  const savedIdOf = (id: string): string | null =>
+    renamedFrom.get(id) ?? (renamedAway.has(id) ? null : id);
+  const matchedIds = current.levels.map(level => savedIdOf(level.id));
+  const movedIds = movedLevelIds(saved.levels.map(l => l.id), matchedIds);
 
-  const levels = current.levels.map(level => {
-    const before = savedById.get(level.id);
-    return before
-      ? diffLevel(parts(before.level), parts(level), movedIds.has(level.id))
-      : newLevel(level);
+  const levels = current.levels.map((level, i) => {
+    const savedId = matchedIds[i];
+    const before = savedId === null ? undefined : savedById.get(savedId);
+    if (!before || savedId === null) {
+      return newLevel(level);
+    }
+    const diff = diffLevel(parts(before.level), parts(level), movedIds.has(savedId));
+    if (savedId !== level.id) {
+      return {...diff, renamedFrom: savedId, changed: true};
+    }
+    return diff;
   });
-  const deletedLevelIds = saved.levels.map(l => l.id).filter(id => !currentIds.has(id));
+  const continued = new Set(matchedIds);
+  const deletedLevelIds = saved.levels.map(l => l.id).filter(id => !continued.has(id));
   const name = saved.name !== current.name;
 
   return {
@@ -73,6 +92,7 @@ function diffLevel(before: LevelParts, after: LevelParts, moved: boolean): Level
   const autoFinish = before.autoFinish !== after.autoFinish;
   return {
     isNew: false,
+    renamedFrom: null,
     moved,
     winKeys,
     autoFinish,
@@ -90,6 +110,7 @@ function newLevel(level: LevelPayload): LevelDiff {
   const p = parts(level);
   return {
     isNew: true,
+    renamedFrom: null,
     moved: false,
     winKeys: true,
     autoFinish: true,
@@ -141,11 +162,12 @@ function parts(level: LevelPayload): LevelParts {
 
 // A level counts as moved when its place among the levels both versions have
 // changed — adding or deleting a level elsewhere does not move the rest.
-function movedLevelIds(saved: LevelPayload[], current: LevelPayload[]): Set<string> {
-  const currentIds = new Set(current.map(l => l.id));
-  const savedIds = new Set(saved.map(l => l.id));
-  const savedOrder = saved.map(l => l.id).filter(id => currentIds.has(id));
-  const currentOrder = current.map(l => l.id).filter(id => savedIds.has(id));
+// Both lists hold saved ids; a current level that continues none is null.
+function movedLevelIds(saved: string[], current: (string | null)[]): Set<string> {
+  const currentIds = new Set(current.filter((id): id is string => id !== null));
+  const savedIds = new Set(saved);
+  const savedOrder = saved.filter(id => currentIds.has(id));
+  const currentOrder = current.filter((id): id is string => id !== null && savedIds.has(id));
   const moved = new Set<string>();
   currentOrder.forEach((id, i) => {
     if (savedOrder[i] !== id) {

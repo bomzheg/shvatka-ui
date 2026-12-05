@@ -239,6 +239,9 @@
               }
               <span class="level-title">#{{ li + 1 }} ({{ level.id }})</span>
               @if (levelDiff(li); as diff) {
+                @if (diff.renamedFrom) {
+                  <span class="diff-badge">переименован, было «{{ diff.renamedFrom }}»</span>
+                }
                 @if (diff.isNew) {
                   <span class="diff-badge new">новый</span>
                 } @else if (diff.moved) {

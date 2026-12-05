@@ -287,10 +287,12 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     if (!diff) {
       return "";
     }
-    const changed = diff.levels.filter(l => l.changed && !l.isNew).length;
+    const renamed = diff.levels.filter(l => l.renamedFrom !== null).length;
+    const changed = diff.levels.filter(l => l.changed && !l.isNew && l.renamedFrom === null).length;
     const added = diff.levels.filter(l => l.isNew).length;
     return [
       diff.name ? "название" : "",
+      renamed ? `переименовано уровней: ${renamed}` : "",
       changed ? `изменено уровней: ${changed}` : "",
       added ? `добавлено: ${added}` : "",
       diff.deletedLevelIds.length ? `удалено: ${diff.deletedLevelIds.length}` : "",
