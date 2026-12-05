@@ -98,9 +98,23 @@ describe("diffScenario", () => {
     expect(diff.levels[1].isNew).toBeFalse();
     expect(diff.levels[1].renamedFrom).toBe("final");
     expect(diff.levels[1].winKeys).toBeFalse();
+    expect(diff.levels[1].edited).toBeFalse();
     expect(diff.levels[1].changed).toBeTrue();
     expect(diff.levels[0].renamedFrom).toBeNull();
     expect(diff.hasChanges).toBeTrue();
+  });
+
+  it("counts a renamed level that routes to itself as edited too", () => {
+    const route = (target: string): any => ({type: "EFFECTS_KEY", keys: ["SHB"],
+      effects: {id: "r", hints: [], bonus_minutes: 0, level_up: true, next_level: target}});
+    const saved = scenario([{...level("final"), conditions: [...level("final").conditions, route("final")]}]);
+    const current = {
+      ...scenario([{...level("finale"), conditions: [...level("finale").conditions, route("finale")]}]),
+      __changes__: {level_rename: [{old: "final", new: "finale"}]},
+    };
+    const diff = diffScenario(saved, current);
+    expect(diff.levels[0].renamedFrom).toBe("final");
+    expect(diff.levels[0].edited).toBeTrue();
   });
 
   it("reads a swap as two renames, not as moves", () => {

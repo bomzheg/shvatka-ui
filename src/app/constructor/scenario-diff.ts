@@ -15,6 +15,9 @@ export interface LevelDiff {
   timerConditions: boolean[];
   timeHints: boolean[];
   removed: {keyConditions: number; timerConditions: number; timeHints: number};
+  /** Its content or place differs from the saved level; a rename alone is not an edit. */
+  edited: boolean;
+  /** Anything differs: edited, renamed or new. */
   changed: boolean;
 }
 
@@ -90,6 +93,9 @@ function diffLevel(before: LevelParts, after: LevelParts, moved: boolean): Level
   };
   const winKeys = before.winKeys !== after.winKeys;
   const autoFinish = before.autoFinish !== after.autoFinish;
+  const edited = moved || winKeys || autoFinish
+    || keyConditions.includes(true) || timerConditions.includes(true) || timeHints.includes(true)
+    || removed.keyConditions + removed.timerConditions + removed.timeHints > 0;
   return {
     isNew: false,
     renamedFrom: null,
@@ -100,9 +106,8 @@ function diffLevel(before: LevelParts, after: LevelParts, moved: boolean): Level
     timerConditions,
     timeHints,
     removed,
-    changed: moved || winKeys || autoFinish
-      || keyConditions.includes(true) || timerConditions.includes(true) || timeHints.includes(true)
-      || removed.keyConditions + removed.timerConditions + removed.timeHints > 0,
+    edited,
+    changed: edited,
   };
 }
 
@@ -118,6 +123,7 @@ function newLevel(level: LevelPayload): LevelDiff {
     timerConditions: p.timerConditions.map(() => true),
     timeHints: p.timeHints.map(() => true),
     removed: {keyConditions: 0, timerConditions: 0, timeHints: 0},
+    edited: true,
     changed: true,
   };
 }
