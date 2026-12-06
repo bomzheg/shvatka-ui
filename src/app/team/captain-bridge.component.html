@@ -305,11 +305,13 @@
         <h2 class="section-title">Пригласить игрока</h2>
 
         <div class="search-wrap">
+          <label class="search-label" for="team-invite-search">Любой игрок</label>
           <div class="search-input-row">
             <input
+              id="team-invite-search"
               type="text"
               class="search-input"
-              placeholder="Имя пользователя..."
+              placeholder="Имя из Telegram, в движке или с форума"
               [ngModel]="searchQuery"
               (ngModelChange)="onSearchQueryChange($event)"
               name="playerSearch"
@@ -333,54 +335,52 @@
           }
         </div>
 
-        @if (selectedPlayer) {
-          <div class="selected-player-card">
-            <span>Выбран: <strong>{{ selectedPlayer.name_mention }}</strong></span>
-            <button type="button" class="btn-clear" (click)="clearSelectedPlayer()" aria-label="Отменить выбор"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.close"/></button>
-          </div>
-
-          <form class="edit-form" (ngSubmit)="addPlayer()">
-            <div class="form-row-2">
-              <div>
-                <label for="add-role">Роль (необязательно)</label>
-                <input
-                  id="add-role"
-                  type="text"
-                  name="addRole"
-                  [(ngModel)]="addPlayerRole"
-                />
+        @if (selectedPlayer; as player) {
+          <app-player-confirm-modal
+            [player]="player"
+            [busy]="isAddingPlayer"
+            [blockedReason]="selectedIsMember ? 'Этот игрок уже в команде.' : null"
+            [confirmLabel]="hardAddPlayer
+              ? (isAddingPlayer ? 'Добавление...' : 'Добавить в команду')
+              : (isAddingPlayer ? 'Отправка...' : 'Отправить приглашение')"
+            (confirmed)="addPlayer()"
+            (cancelled)="closeSelectedPlayer()"
+          >
+            <div class="edit-form">
+              <div class="form-row-2">
+                <div>
+                  <label for="add-role">Роль (необязательно)</label>
+                  <input
+                    id="add-role"
+                    type="text"
+                    name="addRole"
+                    [(ngModel)]="addPlayerRole"
+                  />
+                </div>
+                <div>
+                  <label for="add-emoji">Emoji (необязательно)</label>
+                  <input
+                    id="add-emoji"
+                    type="text"
+                    name="addEmoji"
+                    [(ngModel)]="addPlayerEmoji"
+                    placeholder="🔦"
+                  />
+                </div>
               </div>
-              <div>
-                <label for="add-emoji">Emoji (необязательно)</label>
-                <input
-                  id="add-emoji"
-                  type="text"
-                  name="addEmoji"
-                  [(ngModel)]="addPlayerEmoji"
-                  placeholder="🔦"
-                />
-              </div>
-            </div>
 
-            <label class="hard-add-toggle">
-              <input type="checkbox" name="hardAddPlayer" [(ngModel)]="hardAddPlayer"/>
-              Добавить сразу, без подтверждения игроком
-            </label>
-            @if (hardAddPlayer) {
-              <p class="prefer-invite-warning">
-                Лучше отправить приглашение — игрок сам решит, вступать ли в команду.
-                Добавляйте напрямую, только если игрок точно не против.
-              </p>
-            }
-
-            <button type="submit" class="btn btn-primary" [disabled]="isAddingPlayer">
+              <label class="hard-add-toggle">
+                <input type="checkbox" name="hardAddPlayer" [(ngModel)]="hardAddPlayer"/>
+                Добавить сразу, без подтверждения игроком
+              </label>
               @if (hardAddPlayer) {
-                {{ isAddingPlayer ? 'Добавление...' : 'Добавить в команду' }}
-              } @else {
-                {{ isAddingPlayer ? 'Отправка...' : 'Отправить приглашение' }}
+                <p class="prefer-invite-warning">
+                  Лучше отправить приглашение — игрок сам решит, вступать ли в команду.
+                  Добавляйте напрямую, только если игрок точно не против.
+                </p>
               }
-            </button>
-          </form>
+            </div>
+          </app-player-confirm-modal>
         }
       </div>
     }

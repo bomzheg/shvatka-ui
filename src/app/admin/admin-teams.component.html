@@ -149,8 +149,16 @@
       </ul>
     }
 
-    @if (selectedPlayer) {
-      <div class="add-form">
+    @if (selectedPlayer; as player) {
+      <app-player-confirm-modal
+        [player]="player"
+        [profileLink]="['/admin/players', player.id]"
+        [busy]="isAddingPlayer"
+        [blockedReason]="selectedIsMember ? 'Этот игрок уже в команде.' : null"
+        [confirmLabel]="isAddingPlayer ? 'Добавляем...' : 'Добавить в команду'"
+        (confirmed)="addPlayer()"
+        (cancelled)="closeSelectedPlayer()"
+      >
         <div class="add-fields">
           <div>
             <label for="admin-add-role">Роль (необязательно)</label>
@@ -161,10 +169,7 @@
             <input id="admin-add-emoji" type="text" name="addEmoji" class="search-input" [(ngModel)]="addEmoji" placeholder="🔦"/>
           </div>
         </div>
-        <button type="button" class="action-button primary" [disabled]="isAddingPlayer" (click)="addPlayer()">
-          {{ isAddingPlayer ? 'Добавляем...' : 'Добавить ' + selectedPlayer.name_mention }}
-        </button>
-      </div>
+      </app-player-confirm-modal>
     }
   </div>
 }

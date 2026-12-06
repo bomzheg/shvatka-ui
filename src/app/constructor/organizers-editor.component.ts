@@ -1,14 +1,14 @@
 import {Component, Input, OnDestroy, OnInit} from "@angular/core";
 import {FormsModule} from "@angular/forms";
-import {catchError, finalize, forkJoin, of, Subscription, switchMap} from "rxjs";
+import {finalize, of, switchMap} from "rxjs";
 import {MatIcon} from "@angular/material/icon";
-import {RouterLink} from "@angular/router";
 import {ConstructorService} from "./constructor.service";
 import {SnackbarService} from "../snackbar/snackbar.service";
 import {describeError} from "./constructor.models";
 import {AppIcon} from "../ui/icons";
 import {TeamService} from "../team/team.service";
-import {PlayerProfile, PlayerStat, TeamMember} from "../team/team.models";
+import {TeamMember} from "../team/team.models";
+import {PlayerConfirmModalComponent} from "../ui/player-confirm-modal.component";
 import {UserService} from "../auth/user.service";
 import {NotificationsService} from "../notifications/notifications.service";
 import {memberEmoji} from "../ui/role-emoji";
@@ -29,7 +29,7 @@ import {
 @Component({
   selector: "app-organizers-editor",
   standalone: true,
-  imports: [FormsModule, MatIcon, RouterLink],
+  imports: [FormsModule, MatIcon, PlayerConfirmModalComponent],
   templateUrl: "./organizers-editor.component.html",
   styleUrl: "./organizers-editor.component.scss",
 })
@@ -54,9 +54,6 @@ export class OrganizersEditorComponent implements OnInit, OnDestroy {
    * their card so the author can check it's the right person (issue #163).
    */
   selectedPlayer: OrgPlayer | null = null;
-  selectedProfile: PlayerProfile | null = null;
-  selectedStat: PlayerStat | null = null;
-  isLoadingSelected = false;
   isAdding = false;
   /** false (default) → send an org invite; true → add directly like before. */
   hardAdd = false;
@@ -69,7 +66,6 @@ export class OrganizersEditorComponent implements OnInit, OnDestroy {
   addingPlayerId: number | null = null;
 
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
-  private selectedSub: Subscription | undefined;
 
   constructor(
     private constructorService: ConstructorService,
@@ -89,7 +85,6 @@ export class OrganizersEditorComponent implements OnInit, OnDestroy {
     if (this.searchTimer) {
       clearTimeout(this.searchTimer);
     }
-    this.selectedSub?.unsubscribe();
   }
 
   load(): void {
@@ -226,51 +221,22 @@ export class OrganizersEditorComponent implements OnInit, OnDestroy {
       });
   }
 
-  /** Open the confirmation modal for a search result and load its card. */
+  /** Open the confirmation modal for a search result. */
   selectPlayer(player: OrgPlayer): void {
     this.selectedPlayer = player;
     this.searchResults = [];
-    this.selectedProfile = null;
-    this.selectedStat = null;
-    this.isLoadingSelected = true;
-    this.selectedSub?.unsubscribe();
-    // The card is informational: a failed request just leaves its part out.
-    this.selectedSub = forkJoin({
-      profile: this.teamService.getPlayer(player.id).pipe(catchError(() => of(null))),
-      stat: this.teamService.getPlayerStat(player.id).pipe(catchError(() => of(null))),
-    })
-      .pipe(finalize(() => { this.isLoadingSelected = false; }))
-      .subscribe(({profile, stat}) => {
-        this.selectedProfile = profile;
-        this.selectedStat = stat;
-      });
   }
 
   /** Close the modal, keeping the query so another result can be picked. */
   closeSelectedPlayer(): void {
-    this.selectedSub?.unsubscribe();
     this.selectedPlayer = null;
-    this.selectedProfile = null;
-    this.selectedStat = null;
-    this.isLoadingSelected = false;
   }
 
   /** Close the modal and reset the search after a successful add. */
   clearSelectedPlayer(): void {
-    this.closeSelectedPlayer();
+    this.selectedPlayer = null;
     this.searchQuery = "";
     this.searchResults = [];
-  }
-
-  /** "Name Surname (@username)" of the selected player's Telegram account. */
-  get selectedTgLabel(): string | null {
-    const tg = this.selectedProfile?.tg;
-    if (!tg) {
-      return null;
-    }
-    const fullName = [tg.first_name, tg.last_name].filter(Boolean).join(" ");
-    const username = tg.username ? `@${tg.username}` : "";
-    return [fullName, username].filter(Boolean).join(" ") || null;
   }
 
   /** Whether the selected player is already an active organizer of the game. */
