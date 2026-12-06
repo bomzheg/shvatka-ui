@@ -74,6 +74,7 @@ import {HttpAdapter} from "../http/http.adapter";
 import {readApiError} from "../http/api-error";
 import {MatIcon} from "@angular/material/icon";
 import {AppIcon, CONTENT_TYPE_ICON} from "../ui/icons";
+import {TabBarComponent, TabBarItem} from "../ui/tab-bar.component";
 
 interface EditorCondition {
   keysText: string;            // EFFECTS_KEY
@@ -106,12 +107,7 @@ interface EditorLevel {
  *  of them in one scroll, and an author lost track of where they were. */
 export type EditorTab = "levels" | "files" | "yaml" | "settings";
 
-interface EditorTabDescriptor {
-  id: EditorTab;
-  label: string;
-}
-
-const EDITOR_TABS: EditorTabDescriptor[] = [
+const EDITOR_TABS: TabBarItem<EditorTab>[] = [
   {id: "levels", label: "Уровни"},
   {id: "files", label: "Файлы"},
   {id: "yaml", label: "YAML"},
@@ -150,9 +146,11 @@ type DraftNotice =
     GameScenarioPartComponent,
     MatIcon,
     NgTemplateOutlet,
+    TabBarComponent,
   ],
   templateUrl: "./game-editor.component.html",
-  styleUrl: "./game-editor.component.scss",
+  // one sheet per tab where a tab has much of its own
+  styleUrls: ["./game-editor.component.scss", "./game-editor-files.scss"],
 })
 export class GameEditorComponent implements OnInit, OnDestroy {
   protected readonly AppIcon = AppIcon;
@@ -215,7 +213,6 @@ export class GameEditorComponent implements OnInit, OnDestroy {
   /** {@link validationErrors} by the level they are about, by level position. */
   private levelErrors: ScenarioError[][] = [];
 
-  readonly tabs = EDITOR_TABS;
   activeTab: EditorTab = DEFAULT_TAB;
 
   /** The scenario last confirmed by the server. Kept separately from the
@@ -328,6 +325,17 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     this.location.replaceState(path, params.toString());
   }
 
+  /** The tabs with how many things on each need attention. */
+  get tabItems(): TabBarItem<EditorTab>[] {
+    return EDITOR_TABS.map(tab => ({...tab, alerts: this.tabAlerts(tab.id)}));
+  }
+
+  onTabSelected(tab: string): void {
+    if (isEditorTab(tab)) {
+      this.selectTab(tab);
+    }
+  }
+
   /** How many things on a tab need attention, for a badge on the tab. */
   tabAlerts(tab: EditorTab): number {
     const errors = this.validationErrors.filter(e => e.section === tab).length;
@@ -345,7 +353,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     const index = error.levelIndex;
     if (index === undefined) {
       // the tab's own content starts right under the tab bar
-      setTimeout(() => document.querySelector(".editor-tabs")
+      setTimeout(() => document.querySelector("app-tab-bar.editor-tabs")
         ?.scrollIntoView({behavior: "smooth", block: "start"}));
       return;
     }

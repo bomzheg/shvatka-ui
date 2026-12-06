@@ -326,80 +326,6 @@ input.time-input {
   min-width: 8rem;
 }
 
-// Files
-.files-list {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 0.6rem;
-  display: grid;
-  gap: 0.5rem;
-}
-
-.files-list li {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  font-size: 0.9rem;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid var(--app-border);
-  border-radius: 8px;
-}
-
-.file-info {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.file-name {
-  font-weight: 600;
-}
-
-.file-info-right {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.file-rename {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-
-  input[type="text"] {
-    flex: 1;
-  }
-}
-
-.file-extension {
-  color: var(--app-muted-text);
-  white-space: nowrap;
-}
-
-.file-type {
-  font-size: 0.8rem;
-  color: var(--app-muted-text);
-  background: color-mix(in srgb, var(--app-surface) 70%, var(--app-accent));
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.file-preview {
-  max-width: 240px;
-  max-height: 180px;
-  border-radius: 8px;
-  border: 1px solid var(--app-border);
-  object-fit: contain;
-  align-self: flex-start;
-}
-
-.file-preview-audio {
-  width: 100%;
-  max-width: 320px;
-}
-
 .upload-button {
   @include cm.button-base();
   display: inline-block;
@@ -505,60 +431,9 @@ input.time-input {
 
 // Tabs: one section of the editor at a time (issue #171).
 .editor-tabs {
+  margin: 1rem 0;
   // an error's link scrolls here; stay clear of the pinned app header
   scroll-margin-top: calc(var(--app-header-height) + 0.5rem);
-  display: flex;
-  gap: 0.35rem;
-  margin: 1rem 0;
-  padding: 0.25rem;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
-  background: var(--app-surface);
-  overflow-x: auto;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-.editor-tab {
-  flex: 1 1 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  border: none;
-  border-radius: 999px;
-  padding: 0.5rem 0.85rem;
-  background: transparent;
-  color: var(--app-muted-text);
-  font-size: 0.9rem;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-
-  &.active {
-    background: var(--app-accent);
-    color: var(--app-accent-contrast);
-  }
-}
-
-@media (max-width: 480px) {
-  .editor-tab {
-    padding: 0.5rem 0.6rem;
-  }
-}
-
-.tab-alert {
-  min-width: 1.25rem;
-  padding: 0 0.35rem;
-  border-radius: 999px;
-  background: #c62828;
-  color: #fff;
-  font-size: 0.75rem;
-  line-height: 1.25rem;
-  text-align: center;
 }
 
 .tab-panel[hidden] {

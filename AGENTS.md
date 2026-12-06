@@ -128,7 +128,10 @@ components are dumb/presentational pieces composed by larger feature components.
   «Файлы», «YAML», «Настройки», the open one kept in `?tab=` with
   `Location.replaceState` (no router navigation, so no leave guard). Panels are
   `[hidden]`, never removed, so forms keep their state. The draft notices, the
-  validation errors and the save bar stay outside the tabs.
+  validation errors and the save bar stay outside the tabs. The tab row is the shared
+  `<app-tab-bar>` (`ui/tab-bar.component.ts`). The editor's styles are split
+  per tab where a tab has many of its own (`game-editor-files.scss`): the
+  production build allows a component stylesheet 10 kB.
 - **A validation error says where it is fixed.** `validateScenario` returns
   `ScenarioError`s carrying their tab and level position; the level card shows
   its own errors, the list under the tabs leads to each one, and once something

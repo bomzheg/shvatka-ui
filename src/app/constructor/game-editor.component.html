@@ -87,21 +87,8 @@
 
     <!-- One section at a time (issue #171). Panels are hidden, not removed:
          the forms in them keep their state while another tab is shown. -->
-    <nav class="editor-tabs" role="tablist" aria-label="Разделы редактора">
-      @for (tab of tabs; track tab.id) {
-        <button type="button" role="tab" class="editor-tab"
-                [attr.id]="'editor-tab-' + tab.id + '-button'"
-                [attr.aria-controls]="'editor-tab-' + tab.id"
-                [class.active]="activeTab === tab.id"
-                [attr.aria-selected]="activeTab === tab.id"
-                (click)="selectTab(tab.id)">
-          {{ tab.label }}
-          @if (tabAlerts(tab.id) > 0) {
-            <span class="tab-alert" [attr.aria-label]="'требуют внимания: ' + tabAlerts(tab.id)">{{ tabAlerts(tab.id) }}</span>
-          }
-        </button>
-      }
-    </nav>
+    <app-tab-bar class="editor-tabs" idPrefix="editor-tab" label="Разделы редактора"
+                 [tabs]="tabItems" [active]="activeTab" (selected)="onTabSelected($event)"></app-tab-bar>
 
     <div class="tab-panel" role="tabpanel" id="editor-tab-levels" aria-labelledby="editor-tab-levels-button"
          [hidden]="activeTab !== 'levels'">
