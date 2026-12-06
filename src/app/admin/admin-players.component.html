@@ -2,19 +2,10 @@
   <input
     type="text"
     class="search-input"
-    placeholder="Имя пользователя (username)..."
-    name="username"
+    placeholder="Поиск: username или имя в telegram..."
+    name="query"
     autocomplete="off"
-    [(ngModel)]="username"
-    (ngModelChange)="onSearchChange()"
-  />
-  <input
-    type="text"
-    class="search-input"
-    placeholder="Имя в telegram..."
-    name="name"
-    autocomplete="off"
-    [(ngModel)]="name"
+    [(ngModel)]="query"
     (ngModelChange)="onSearchChange()"
   />
   <div class="filter-toggles">

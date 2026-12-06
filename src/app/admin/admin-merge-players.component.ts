@@ -257,7 +257,7 @@ export class AdminMergePlayersComponent implements OnInit, OnDestroy {
     const side = this.side(role);
     side.searching = true;
     // Merge candidates are often archived players (no tg/email), so search both.
-    this.adminService.listPlayers({username: query, active: true, archive: true}).subscribe({
+    this.adminService.listPlayers({username: query, name: query, active: true, archive: true}).subscribe({
       next: (res) => {
         side.searching = false;
         side.results = res.items;
