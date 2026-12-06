@@ -286,7 +286,7 @@
             <!-- 1. Default win key -->
             <div class="sub-block">
               <label><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.key"/> Ключ уровня (несколько — через пробел)</label>
-              <input type="text" [ngModel]="level.winKeysText"
+              <input type="text" appKeyHighlight [ngModel]="level.winKeysText"
                      (ngModelChange)="level.winKeysText = upperKeys($event)"
                      [disabled]="!isEditable" placeholder="например: SH123 SH321"
                      [class.diff-changed]="levelDiff(li)?.winKeys && !levelDiff(li)?.isNew"
@@ -329,7 +329,7 @@
                 @for (c of level.keyConditions; track c; let ci = $index) {
                   <div class="condition" [class.diff-block]="levelDiff(li)?.keyConditions?.[ci] && !levelDiff(li)?.isNew">
                     <div class="condition-head">
-                      <input type="text" [ngModel]="c.keysText"
+                      <input type="text" appKeyHighlight [ngModel]="c.keysText"
                              (ngModelChange)="c.keysText = upperKeys($event)"
                              [disabled]="!isEditable" placeholder="например: SHBONUS"
                              [class.invalid]="!areKeysOk(c.keysText)" />

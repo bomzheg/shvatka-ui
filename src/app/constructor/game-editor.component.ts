@@ -11,6 +11,7 @@ import {OrganizersEditorComponent} from "./organizers-editor.component";
 import {ImageLightboxComponent} from "../ui/image-lightbox.component";
 import {VideoNoteComponent} from "../ui/video-note.component";
 import {MediaErrorDirective} from "../ui/media-error.directive";
+import {KeyHighlightDirective} from "../ui/key-highlight.directive";
 import {ScenarioGraphPartComponent} from "../scenario_graph.part/scenario_graph.part.component";
 import {GameScenarioPartComponent} from "../game_scenario.part/game_scenario.part.component";
 import {toPreviewGame} from "./scenario-preview";
@@ -113,6 +114,7 @@ type DraftNotice =
     FormsModule,
     RouterLink,
     DragDropModule,
+    KeyHighlightDirective,
     HintEditorComponent,
     HintTypePickerComponent,
     EffectsEditorComponent,
