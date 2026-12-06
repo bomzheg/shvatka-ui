@@ -58,7 +58,7 @@
       @if (isCovered()) {
         <ng-container [ngTemplateOutlet]="spoiler"/>
       } @else {
-        <video autoplay loop controls [poster]="thumbUrl || null">
+        <video autoplay loop muted playsinline controls [poster]="thumbUrl || null">
           <source [src]="fileUrl!" type="video/mp4" [appMediaError]="'анимацию'">
         </video>
       }

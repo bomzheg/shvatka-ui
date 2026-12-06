@@ -13,6 +13,7 @@ import {PushService} from "./push/push.service";
 import {NotificationsService} from "./notifications/notifications.service";
 import {UserService} from "./auth/user.service";
 import {registerAppIcons} from "./ui/icons";
+import {ExclusivePlaybackService} from "./ui/exclusive-playback.service";
 
 @Component({
   selector: 'app-root',
@@ -42,6 +43,7 @@ export class AppComponent implements OnInit {
     private pushService: PushService,
     private notificationsService: NotificationsService,
     private userService: UserService,
+    private exclusivePlayback: ExclusivePlaybackService,
     @Inject(DOCUMENT) private document: Document,
   ) {
     this.matIconRegistry.addSvgIcon(
@@ -67,6 +69,8 @@ export class AppComponent implements OnInit {
     // Keeps the unread-notifications counter (bell + app icon badge) fresh
     // when the tab becomes visible or a push arrives while the app is open.
     this.notificationsService.init();
+    // Starting one audio/video pauses any other one that is playing.
+    this.exclusivePlayback.init();
   }
 
   isAdmin() {
