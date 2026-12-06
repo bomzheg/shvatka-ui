@@ -54,6 +54,13 @@ import {
 } from "./scenario-yaml";
 import {UploadPromptService} from "./upload-prompt.service";
 import {DraftAutosave} from "./draft-autosave";
+import {
+  CHANGES_KEY,
+  composeLevelRename,
+  keepRenamesFor,
+  LevelRename,
+  readLevelRenames,
+} from "./level-rename";
 import {diffScenario, LevelDiff, ScenarioDiff} from "./scenario-diff";
 import {DiffRow, diffLines, foldUnchanged} from "./line-diff";
 import {LocalDraftStore} from "./local-draft.store";
@@ -150,6 +157,14 @@ export class GameEditorComponent implements OnInit, OnDestroy {
   isRenamingGame = false;
   levels: EditorLevel[] = [];
   files: UploadedFile[] = [];
+  /** Level names of the game as the server has it, for telling a rename from a new level. */
+  private savedLevelIds = new Set<string>();
+  /** Renames of saved levels since the last save (engine SHEP-0017 phase 3). */
+  private levelRenames: LevelRename[] = [];
+  /** The level the rename modal is open for, or null. */
+  renamingLevel: EditorLevel | null = null;
+  renameLevelValue = "";
+  renameLevelRoutes = true;
 
   isImporting = false;
   isYamlOpen = false;
@@ -272,10 +287,13 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     if (!diff) {
       return "";
     }
-    const changed = diff.levels.filter(l => l.changed && !l.isNew).length;
+    const renamed = diff.levels.filter(l => l.renamedFrom !== null).length;
+    // a renamed level that was also edited counts in both
+    const changed = diff.levels.filter(l => l.edited && !l.isNew).length;
     const added = diff.levels.filter(l => l.isNew).length;
     return [
       diff.name ? "название" : "",
+      renamed ? `переименовано уровней: ${renamed}` : "",
       changed ? `изменено уровней: ${changed}` : "",
       added ? `добавлено: ${added}` : "",
       diff.deletedLevelIds.length ? `удалено: ${diff.deletedLevelIds.length}` : "",
@@ -396,6 +414,9 @@ export class GameEditorComponent implements OnInit, OnDestroy {
       (a, b) => (a.number_in_game ?? 0) - (b.number_in_game ?? 0),
     );
     this.levels = rawLevels.map(level => this.toEditorLevel(level));
+    this.savedLevelIds = new Set(rawLevels.map(level => level.name_id));
+    this.levelRenames = [];
+    this.renamingLevel = null;
 
     // The game as the server has it replaces whatever was imported, the text
     // area's working copy included.
@@ -581,7 +602,82 @@ export class GameEditorComponent implements OnInit, OnDestroy {
   }
 
   removeLevel(index: number) {
-    this.levels.splice(index, 1);
+    const [removed] = this.levels.splice(index, 1);
+    if (removed) {
+      this.levelRenames = this.levelRenames.filter(r => r.new !== removed.id);
+    }
+  }
+
+  openLevelRename(level: EditorLevel): void {
+    if (!this.isEditable) {
+      return;
+    }
+    this.renamingLevel = level;
+    this.renameLevelValue = level.id;
+    this.renameLevelRoutes = true;
+    setTimeout(() => (document.getElementById("level-rename-input") as HTMLInputElement | null)?.select());
+  }
+
+  cancelLevelRename(): void {
+    this.renamingLevel = null;
+  }
+
+  @HostListener("document:keydown.escape")
+  onEscapeLevelRename(): void {
+    this.cancelLevelRename();
+  }
+
+  /** Why the name in the rename modal can't be taken, or null when it can. */
+  get levelRenameError(): string | null {
+    const level = this.renamingLevel;
+    const next = this.renameLevelValue.trim();
+    if (!level || next === level.id) {
+      return null;
+    }
+    if (!isValidLevelId(next)) {
+      return "Только латинские буквы, цифры, «_» и «-», без пробелов.";
+    }
+    if (this.levels.some(l => l !== level && l.id === next)) {
+      return "В игре уже есть уровень с таким ID.";
+    }
+    return null;
+  }
+
+  /** Apply the rename to the form only; it reaches the server with the draft and the save. */
+  confirmLevelRename(): void {
+    const level = this.renamingLevel;
+    const next = this.renameLevelValue.trim();
+    if (!level || this.levelRenameError !== null) {
+      return;
+    }
+    this.renamingLevel = null;
+    const previous = level.id;
+    if (next === previous) {
+      return;
+    }
+    this.levelRenames = composeLevelRename(this.levelRenames, this.savedLevelIds, previous, next);
+    level.id = next;
+    if (this.renameLevelRoutes) {
+      this.retargetRoutes(previous, next);
+    }
+    this.draftAutosave?.touch();
+    this.refreshDiff();
+  }
+
+  /** Point every routed level-up at `previous` to `next`. */
+  private retargetRoutes(previous: string, next: string): void {
+    for (const level of this.levels) {
+      const effects = [
+        level.autoFinishEffects,
+        ...level.keyConditions.map(c => c.effects),
+        ...level.timerConditions.map(c => c.effects),
+      ];
+      for (const e of effects) {
+        if (e.next_level === previous) {
+          e.next_level = next;
+        }
+      }
+    }
   }
 
   moveLevel(index: number, delta: number) {
@@ -989,7 +1085,9 @@ export class GameEditorComponent implements OnInit, OnDestroy {
   }
 
   private buildScenario(): ScenarioPayload {
+    const renames = keepRenamesFor(this.levelRenames, this.levels.map(level => level.id.trim()));
     return {
+      ...(renames.length > 0 ? {[CHANGES_KEY]: {level_rename: renames}} : {}),
       name: this.name.trim(),
       __model_version__: SCENARIO_MODEL_VERSION,
       levels: this.levels.map(level => ({
@@ -1261,6 +1359,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     if (Array.isArray(payload.files)) {
       this.files = this.mergeFiles(this.files, payload.files);
     }
+    this.levelRenames = readLevelRenames(payload.__changes__, this.savedLevelIds);
     this.validationErrors = [];
     this.refreshDiff();
   }
@@ -1445,6 +1544,8 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     this.levels = scenario.levels.map(
       level => this.toEditorLevelFrom(level.id, level.conditions, level.time_hints),
     );
+    // a document replaces the form, and the renames made in it with it
+    this.levelRenames = [];
     this.hasPendingYamlChanges = false;
     // The document may say things the engine will not take; show that now
     // rather than at the first attempt to save.

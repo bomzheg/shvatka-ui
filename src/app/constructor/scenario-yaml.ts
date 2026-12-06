@@ -54,7 +54,10 @@ export async function scenarioToYaml(scenario: ScenarioPayload): Promise<string>
     "# с теми же именами: конструктор свяжет подсказки с ними при импорте.",
     "",
   ].join("\n");
-  const body = dump(stripUndefined(scenario), {
+  // renames only mean something to the game they were made in
+  const document: ScenarioPayload = {...scenario};
+  delete document.__changes__;
+  const body = dump(stripUndefined(document), {
     noRefs: true,
     lineWidth: 100,
     // Keep the contract's key order (type first in a hint) instead of a-z.

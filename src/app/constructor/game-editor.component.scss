@@ -683,3 +683,52 @@ input.diff-changed {
   background: color-mix(in srgb, var(--app-surface) 94%, var(--app-text));
   font-style: italic;
 }
+
+.level-id-value {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  code.invalid {
+    color: #c62828;
+  }
+}
+
+.rename-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.rename-dialog {
+  @include cm.surface-card(16px, 1.5rem);
+  max-width: 420px;
+  width: 100%;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  .checkbox {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+
+.rename-title {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.rename-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
