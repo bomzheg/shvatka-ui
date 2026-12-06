@@ -498,7 +498,15 @@ input.time-input {
   bottom: 0;
   display: flex;
   justify-content: flex-end;
+  align-items: center;
   padding: 0.75rem 0;
+  // The bar spans the whole width while pinned over the form: let clicks
+  // through its empty part, only the button and the status catch them.
+  pointer-events: none;
+}
+
+.actions-bar > * {
+  pointer-events: auto;
 }
 
 .actions-bar .primary {
@@ -571,10 +579,15 @@ input.time-input {
 }
 
 .draft-status {
-  align-self: center;
   margin-left: 0.75rem;
+  padding: 0.3rem 0.6rem;
   font-size: 0.85rem;
   color: var(--app-muted-text);
+  // Pinned over the form, the text needs its own backdrop to stay readable.
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
 }
 
 // Differences from the saved scenario
