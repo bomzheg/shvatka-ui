@@ -124,8 +124,8 @@ components are dumb/presentational pieces composed by larger feature components.
   fields and blocks highlighted, a collapsed level marked in its caption, and a
   one-column YAML diff (`line-diff.ts`) on demand. A new field of the level
   form needs a flag in `LevelDiff` to be highlighted.
-- **The editor shows one section at a time** (issue #171): tabs «Уровни»,
-  «Файлы», «YAML», «Настройки», the open one kept in `?tab=` with
+- **The editor shows one section at a time** (issue #171): tabs «Настройки»
+  (the default), «Уровни», «Файлы», «YAML», the open one kept in `?tab=` with
   `Location.replaceState` (no router navigation, so no leave guard). Panels are
   `[hidden]`, never removed, so forms keep their state. The draft notices, the
   validation errors and the save bar stay outside the tabs. The tab row is the shared

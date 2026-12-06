@@ -90,6 +90,86 @@
     <app-tab-bar class="editor-tabs" idPrefix="editor-tab" label="Разделы редактора"
                  [tabs]="tabItems" [active]="activeTab" (selected)="onTabSelected($event)"></app-tab-bar>
 
+    <div class="tab-panel" role="tabpanel" id="editor-tab-settings" aria-labelledby="editor-tab-settings-button"
+         [hidden]="activeTab !== 'settings'">
+      @if (!adminMode) {
+        <!-- Planned start -->
+        <div class="block">
+          <h2>Планируемый старт</h2>
+          <div class="start-row">
+            <input type="datetime-local" [(ngModel)]="startAtLocal" [disabled]="!isEditable" />
+            <button type="button" class="primary" (click)="saveStartAt()" [disabled]="!isEditable">Сохранить</button>
+            <button type="button" class="ghost-button" (click)="clearStartAt()" [disabled]="!isEditable">Отменить старт</button>
+          </div>
+        </div>
+      }
+
+      <!-- Game name -->
+      <div class="block">
+        <label for="gameName">Название игры</label>
+        <div class="name-row">
+          <input id="gameName" type="text" [(ngModel)]="name" [disabled]="!isEditable"
+                 [class.diff-changed]="nameChanged"
+                 (keydown.enter)="renameGame()" />
+          @if (!adminMode) {
+            <button type="button" class="primary" (click)="renameGame()" [disabled]="!canRename">
+              {{ isRenamingGame ? "Переименовываем..." : "Переименовать" }}
+            </button>
+          }
+        </div>
+        @if (adminMode) {
+          <p class="hint-note">Название сохраняется вместе со сценарием.</p>
+        }
+      </div>
+
+      @if (adminMode) {
+        <!-- Author (admin only, applied with the next save) -->
+        <div class="block">
+          <h2>Автор</h2>
+          @if (game.author) {
+            <p class="hint-note">Текущий автор: {{ playerLabel(game.author) }}</p>
+          }
+          @if (pendingAuthor) {
+            <div class="author-pending">
+              <span>Новый автор: <strong>{{ playerLabel(pendingAuthor) }}</strong> — будет назначен при сохранении сценария.</span>
+              <button type="button" class="ghost-button" (click)="clearPendingAuthor()">Отменить</button>
+            </div>
+          } @else if (isEditable) {
+            <input type="text" [ngModel]="authorQuery" (ngModelChange)="onAuthorQueryChange($event)"
+                   placeholder="Поиск игрока по username" />
+            @if (isSearchingAuthors) {
+              <p class="hint-note">Поиск...</p>
+            }
+            @if (authorResults.length > 0) {
+              <ul class="author-results">
+                @for (player of authorResults; track player.id) {
+                  <li>
+                    <button type="button" class="link-button" (click)="selectAuthor(player)">{{ playerLabel(player) }}</button>
+                  </li>
+                }
+              </ul>
+            }
+          }
+        </div>
+      } @else {
+        <!-- Organizers -->
+        <app-organizers-editor [gameId]="gameId"></app-organizers-editor>
+      }
+
+      <!-- The release lives on its own page: it has nothing to do with the
+           scenario, and its own "Сохранить" next to the scenario's confused. -->
+      <div class="block release-link-block">
+        <div class="block-head">
+          <h2><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.bonusHint"/> Релиз игры</h2>
+        </div>
+        <p class="hint-note">
+          Промо, которое публикуется примерно за неделю до игры: баннер, текст про тему,
+          карта района. Необязательно — без релиза игра идёт как обычно.
+        </p>
+        <a class="ghost-button" [routerLink]="releaseLink">Открыть релиз</a>
+      </div>
+    </div>
+
     <div class="tab-panel" role="tabpanel" id="editor-tab-levels" aria-labelledby="editor-tab-levels-button"
          [hidden]="activeTab !== 'levels'">
       <!-- Levels -->
@@ -526,86 +606,6 @@
         }
 
         <ng-container *ngTemplateOutlet="missingFilesNotice"></ng-container>
-      </div>
-    </div>
-
-    <div class="tab-panel" role="tabpanel" id="editor-tab-settings" aria-labelledby="editor-tab-settings-button"
-         [hidden]="activeTab !== 'settings'">
-      @if (!adminMode) {
-        <!-- Planned start -->
-        <div class="block">
-          <h2>Планируемый старт</h2>
-          <div class="start-row">
-            <input type="datetime-local" [(ngModel)]="startAtLocal" [disabled]="!isEditable" />
-            <button type="button" class="primary" (click)="saveStartAt()" [disabled]="!isEditable">Сохранить</button>
-            <button type="button" class="ghost-button" (click)="clearStartAt()" [disabled]="!isEditable">Отменить старт</button>
-          </div>
-        </div>
-      }
-
-      <!-- Game name -->
-      <div class="block">
-        <label for="gameName">Название игры</label>
-        <div class="name-row">
-          <input id="gameName" type="text" [(ngModel)]="name" [disabled]="!isEditable"
-                 [class.diff-changed]="nameChanged"
-                 (keydown.enter)="renameGame()" />
-          @if (!adminMode) {
-            <button type="button" class="primary" (click)="renameGame()" [disabled]="!canRename">
-              {{ isRenamingGame ? "Переименовываем..." : "Переименовать" }}
-            </button>
-          }
-        </div>
-        @if (adminMode) {
-          <p class="hint-note">Название сохраняется вместе со сценарием.</p>
-        }
-      </div>
-
-      @if (adminMode) {
-        <!-- Author (admin only, applied with the next save) -->
-        <div class="block">
-          <h2>Автор</h2>
-          @if (game.author) {
-            <p class="hint-note">Текущий автор: {{ playerLabel(game.author) }}</p>
-          }
-          @if (pendingAuthor) {
-            <div class="author-pending">
-              <span>Новый автор: <strong>{{ playerLabel(pendingAuthor) }}</strong> — будет назначен при сохранении сценария.</span>
-              <button type="button" class="ghost-button" (click)="clearPendingAuthor()">Отменить</button>
-            </div>
-          } @else if (isEditable) {
-            <input type="text" [ngModel]="authorQuery" (ngModelChange)="onAuthorQueryChange($event)"
-                   placeholder="Поиск игрока по username" />
-            @if (isSearchingAuthors) {
-              <p class="hint-note">Поиск...</p>
-            }
-            @if (authorResults.length > 0) {
-              <ul class="author-results">
-                @for (player of authorResults; track player.id) {
-                  <li>
-                    <button type="button" class="link-button" (click)="selectAuthor(player)">{{ playerLabel(player) }}</button>
-                  </li>
-                }
-              </ul>
-            }
-          }
-        </div>
-      } @else {
-        <!-- Organizers -->
-        <app-organizers-editor [gameId]="gameId"></app-organizers-editor>
-      }
-
-      <!-- The release lives on its own page: it has nothing to do with the
-           scenario, and its own "Сохранить" next to the scenario's confused. -->
-      <div class="block release-link-block">
-        <div class="block-head">
-          <h2><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.bonusHint"/> Релиз игры</h2>
-        </div>
-        <p class="hint-note">
-          Промо, которое публикуется примерно за неделю до игры: баннер, текст про тему,
-          карта района. Необязательно — без релиза игра идёт как обычно.
-        </p>
-        <a class="ghost-button" [routerLink]="releaseLink">Открыть релиз</a>
       </div>
     </div>
 

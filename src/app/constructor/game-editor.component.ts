@@ -108,13 +108,13 @@ interface EditorLevel {
 export type EditorTab = "levels" | "files" | "yaml" | "settings";
 
 const EDITOR_TABS: TabBarItem<EditorTab>[] = [
+  {id: "settings", label: "Настройки"},
   {id: "levels", label: "Уровни"},
   {id: "files", label: "Файлы"},
   {id: "yaml", label: "YAML"},
-  {id: "settings", label: "Настройки"},
 ];
 
-const DEFAULT_TAB: EditorTab = "levels";
+const DEFAULT_TAB: EditorTab = "settings";
 
 function isEditorTab(value: string | null): value is EditorTab {
   return EDITOR_TABS.some(tab => tab.id === value);
