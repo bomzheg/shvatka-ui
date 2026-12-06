@@ -18,6 +18,7 @@ import {HttpAdapter} from "../http/http.adapter";
 import {HintPartComponent} from "../hint.part/hint.part.component";
 import {Effect, EffectLike, Effects, FullGame, GameRelease, GameStat, HintPart, KeyType, Keys} from "../domain/game.models";
 import {FormsModule} from "@angular/forms";
+import {KeyHighlightDirective} from "../ui/key-highlight.directive";
 import {finalize, Subscription} from "rxjs";
 import {ActiveGame} from "../games/games.service";
 import {GameLogPartComponent} from "../game_log.part/game_log.part.component";
@@ -59,6 +60,7 @@ export interface LevelFeedItem {
   imports: [
     HintPartComponent,
     FormsModule,
+    KeyHighlightDirective,
     GameLogPartComponent,
     EffectsPartComponent,
     GameScenarioPartComponent,

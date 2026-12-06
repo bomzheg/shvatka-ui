@@ -31,6 +31,12 @@ $shvatka_green: #2f8f4e;
      HeaderComponent replaces it with the measured height at runtime — the value
      here is the fallback, and matches the header's own min-height. */
   --app-header-height: 64px;
+  /* Key inputs (KeyHighlightDirective): the SH/СХ prefix recedes, and the
+     three alphabets of a key differ by hue, not by loudness. */
+  --app-key-prefix: #9aa1ab;
+  --app-key-latin: #2c5f9e;
+  --app-key-cyrillic: #a4532c;
+  --app-key-digit: #6a4c9c;
 }
 
 :root[data-theme='dark'] {
@@ -43,6 +49,10 @@ $shvatka_green: #2f8f4e;
   --app-header-text: #ecfdf3;
   --app-accent: #3fb269;
   --app-accent-contrast: #06110a;
+  --app-key-prefix: #7b8594;
+  --app-key-latin: #86b0e0;
+  --app-key-cyrillic: #e0a27c;
+  --app-key-digit: #b6a2e0;
 }
 
 html, body { height: 100%; }
@@ -283,3 +293,43 @@ mat-icon.app-icon-danger {
     box-shadow: 0 0 0 12px transparent;
   }
 }
+
+/* Coloured key inputs — see ui/key-highlight.directive.ts. The input keeps its
+   look and caret; only its text is hidden under the coloured overlay. */
+.key-highlight-input {
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--app-text);
+}
+
+.key-highlight-input::placeholder {
+  -webkit-text-fill-color: currentColor;
+}
+
+.key-highlight-overlay {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  overflow: hidden;
+  white-space: pre;
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: transparent;
+  background: transparent;
+  pointer-events: none;
+  color: var(--app-text);
+}
+
+.key-highlight-content {
+  display: block;
+  min-width: 100%;
+}
+
+.key-highlight-disabled {
+  opacity: 0.6;
+}
+
+.key-highlight-prefix { color: var(--app-key-prefix); }
+.key-highlight-latin { color: var(--app-key-latin); }
+.key-highlight-cyrillic { color: var(--app-key-cyrillic); }
+.key-highlight-digit { color: var(--app-key-digit); }
