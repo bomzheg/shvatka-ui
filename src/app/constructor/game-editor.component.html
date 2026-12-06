@@ -85,520 +85,551 @@
       }
     }
 
-    @if (!adminMode) {
-      <!-- Planned start -->
-      <div class="block">
-        <h2>Планируемый старт</h2>
-        <div class="start-row">
-          <input type="datetime-local" [(ngModel)]="startAtLocal" [disabled]="!isEditable" />
-          <button type="button" class="primary" (click)="saveStartAt()" [disabled]="!isEditable">Сохранить</button>
-          <button type="button" class="ghost-button" (click)="clearStartAt()" [disabled]="!isEditable">Отменить старт</button>
-        </div>
-      </div>
-    }
-
-    <!-- Game name -->
-    <div class="block">
-      <label for="gameName">Название игры</label>
-      <div class="name-row">
-        <input id="gameName" type="text" [(ngModel)]="name" [disabled]="!isEditable"
-               [class.diff-changed]="nameChanged"
-               (keydown.enter)="renameGame()" />
-        @if (!adminMode) {
-          <button type="button" class="primary" (click)="renameGame()" [disabled]="!canRename">
-            {{ isRenamingGame ? "Переименовываем..." : "Переименовать" }}
-          </button>
-        }
-      </div>
-      @if (adminMode) {
-        <p class="hint-note">Название сохраняется вместе со сценарием.</p>
+    <!-- One section at a time (issue #171). Panels are hidden, not removed:
+         the forms in them keep their state while another tab is shown. -->
+    <nav class="editor-tabs" role="tablist" aria-label="Разделы редактора">
+      @for (tab of tabs; track tab.id) {
+        <button type="button" role="tab" class="editor-tab"
+                [attr.id]="'editor-tab-' + tab.id + '-button'"
+                [attr.aria-controls]="'editor-tab-' + tab.id"
+                [class.active]="activeTab === tab.id"
+                [attr.aria-selected]="activeTab === tab.id"
+                (click)="selectTab(tab.id)">
+          {{ tab.label }}
+          @if (tabAlerts(tab.id) > 0) {
+            <span class="tab-alert" [attr.aria-label]="'требуют внимания: ' + tabAlerts(tab.id)">{{ tabAlerts(tab.id) }}</span>
+          }
+        </button>
       }
-    </div>
+    </nav>
 
-    @if (adminMode) {
-      <!-- Author (admin only, applied with the next save) -->
+    <div class="tab-panel" role="tabpanel" id="editor-tab-levels" aria-labelledby="editor-tab-levels-button"
+         [hidden]="activeTab !== 'levels'">
+      <!-- Levels -->
       <div class="block">
-        <h2>Автор</h2>
-        @if (game.author) {
-          <p class="hint-note">Текущий автор: {{ playerLabel(game.author) }}</p>
-        }
-        @if (pendingAuthor) {
-          <div class="author-pending">
-            <span>Новый автор: <strong>{{ playerLabel(pendingAuthor) }}</strong> — будет назначен при сохранении сценария.</span>
-            <button type="button" class="ghost-button" (click)="clearPendingAuthor()">Отменить</button>
-          </div>
-        } @else if (isEditable) {
-          <input type="text" [ngModel]="authorQuery" (ngModelChange)="onAuthorQueryChange($event)"
-                 placeholder="Поиск игрока по username" />
-          @if (isSearchingAuthors) {
-            <p class="hint-note">Поиск...</p>
-          }
-          @if (authorResults.length > 0) {
-            <ul class="author-results">
-              @for (player of authorResults; track player.id) {
-                <li>
-                  <button type="button" class="link-button" (click)="selectAuthor(player)">{{ playerLabel(player) }}</button>
-                </li>
-              }
-            </ul>
-          }
-        }
-      </div>
-    } @else {
-      <!-- Organizers -->
-      <app-organizers-editor [gameId]="gameId"></app-organizers-editor>
-    }
-
-    <!-- The release lives on its own page: it has nothing to do with the
-         scenario, and its own "Сохранить" next to the scenario's confused. -->
-    <div class="block release-link-block">
-      <div class="block-head">
-        <h2><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.bonusHint"/> Релиз игры</h2>
-      </div>
-      <p class="hint-note">
-        Промо, которое публикуется примерно за неделю до игры: баннер, текст про тему,
-        карта района. Необязательно — без релиза игра идёт как обычно.
-      </p>
-      <a class="ghost-button" [routerLink]="releaseLink">Открыть релиз</a>
-    </div>
-
-    <!-- Levels -->
-    <div class="block">
-      <div class="block-head">
-        <h2><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.level"/> Уровни</h2>
-        <div class="block-head-actions">
-          <button type="button" class="ghost-button" (click)="toggleEffectConditions()">
-            <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.effects"/>
-            {{ showEffectConditions ? "Убрать сложное" : "Показать ключи и таймеры с эффектами" }}
-          </button>
-          @if (isEditable) {
-            <button type="button" class="primary" (click)="addLevel()">+ Уровень</button>
-          }
-        </div>
-      </div>
-
-      @if (scenarioDiff?.hasChanges) {
-        <div class="changes-bar" id="scenario-changes">
-          <div class="changes-summary">
-            <span>Отличается от сохранённого сценария: {{ changesSummary }}.</span>
-            <label class="changes-toggle">
-              <input type="checkbox" [(ngModel)]="showChanges" /> подсветка
-            </label>
-            <button type="button" class="ghost-button" (click)="toggleYamlDiff()">
-              {{ isYamlDiffOpen ? "Скрыть YAML" : "Изменения в YAML" }}
+        <div class="block-head">
+          <h2><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.level"/> Уровни</h2>
+          <div class="block-head-actions">
+            <button type="button" class="ghost-button" (click)="toggleEffectConditions()">
+              <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.effects"/>
+              {{ showEffectConditions ? "Убрать сложное" : "Показать ключи и таймеры с эффектами" }}
             </button>
-          </div>
-          @if (scenarioDiff?.deletedLevelIds?.length) {
-            <p class="changes-deleted">Удалены уровни: {{ scenarioDiff?.deletedLevelIds?.join(", ") }}</p>
-          }
-          @if (isYamlDiffOpen) {
-            <div class="yaml-diff" aria-label="Изменения в YAML">
-              @for (row of yamlDiff; track $index) {
-                @if (row.kind === "gap") {
-                  <div class="yaml-diff-gap">… без изменений: {{ row.count }} стр.</div>
-                } @else {
-                  <div class="yaml-diff-line" [class.add]="row.kind === 'add'" [class.del]="row.kind === 'del'"><span class="yaml-diff-sign">{{ row.kind === "add" ? "+" : row.kind === "del" ? "−" : " " }}</span>{{ row.text }}</div>
-                }
-              }
-            </div>
-          }
-        </div>
-      }
-
-      @if (levels.length > 0) {
-        <details class="graph-spoiler">
-          <summary>Граф переходов</summary>
-          <app-scenario-graph-part [levels]="getGraphLevels()"
-                                   (levelSelected)="onGraphLevelSelected($event)"></app-scenario-graph-part>
-        </details>
-
-        <details class="graph-spoiler preview-spoiler" (toggle)="onPreviewToggle($event)">
-          <summary>Предпросмотр сценария</summary>
-          <p class="hint-note">
-            Сценарий целиком, как его читают на карточке игры и орги с полномочием
-            «Смотреть сценарий» — вместе с несохранёнными правками.
-          </p>
-          @if (previewGame; as preview) {
-            <app-game-scenario-part [game]="preview" [localUrls]="objectUrls"></app-game-scenario-part>
-          }
-        </details>
-      }
-
-      <div cdkDropList (cdkDropListDropped)="onLevelDrop($event)">
-      @for (level of levels; track level; let li = $index) {
-        <details class="level-card" cdkDrag [cdkDragDisabled]="!isEditable || anyLevelExpanded()"
-                 [class.diff-changed]="levelDiff(li)?.changed && !levelDiff(li)?.isNew"
-                 [class.diff-new]="levelDiff(li)?.isNew"
-                 [attr.id]="'scn-level-' + level.id"
-                 [open]="level.expanded" (toggle)="onLevelToggle(level, $event)">
-          <summary class="level-summary">
-            <span class="level-caption">
-              @if (isEditable && !anyLevelExpanded()) {
-                <span class="drag-handle" cdkDragHandle title="Перетащите, чтобы изменить порядок"
-                      (click)="$event.preventDefault(); $event.stopPropagation()"></span>
-              }
-              <span class="level-title">#{{ li + 1 }} ({{ level.id }})</span>
-              @if (levelDiff(li); as diff) {
-                @if (diff.renamedFrom) {
-                  <span class="diff-badge">переименован, было «{{ diff.renamedFrom }}»</span>
-                }
-                @if (diff.isNew) {
-                  <span class="diff-badge new">новый</span>
-                } @else if (diff.moved) {
-                  <span class="diff-badge">перемещён</span>
-                } @else if (diff.edited) {
-                  <span class="diff-badge">изменён</span>
-                }
-              }
-            </span>
-            <span class="level-stats">
-              <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.key"/> условий: {{ conditionsCount(level) }}
-              <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.bonusHint"/> подсказок: {{ hintsCount(level) }}
-            </span>
             @if (isEditable) {
-              <span class="level-actions">
-                <button type="button" class="ghost-button icon" (click)="moveLevel(li, -1); $event.preventDefault(); $event.stopPropagation()" [disabled]="li === 0" title="Вверх"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.up"/></button>
-                <button type="button" class="ghost-button icon" (click)="moveLevel(li, 1); $event.preventDefault(); $event.stopPropagation()" [disabled]="li === levels.length - 1" title="Вниз"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.down"/></button>
-                <button type="button" class="ghost-button icon danger" (click)="removeLevel(li); $event.preventDefault(); $event.stopPropagation()" title="Удалить уровень"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.remove"/></button>
+              <button type="button" class="primary" (click)="addLevel()">+ Уровень</button>
+            }
+          </div>
+        </div>
+
+        @if (scenarioDiff?.hasChanges) {
+          <div class="changes-bar" id="scenario-changes">
+            <div class="changes-summary">
+              <span>Отличается от сохранённого сценария: {{ changesSummary }}.</span>
+              <label class="changes-toggle">
+                <input type="checkbox" [(ngModel)]="showChanges" /> подсветка
+              </label>
+              <button type="button" class="ghost-button" (click)="toggleYamlDiff()">
+                {{ isYamlDiffOpen ? "Скрыть YAML" : "Изменения в YAML" }}
+              </button>
+            </div>
+            @if (scenarioDiff?.deletedLevelIds?.length) {
+              <p class="changes-deleted">Удалены уровни: {{ scenarioDiff?.deletedLevelIds?.join(", ") }}</p>
+            }
+            @if (isYamlDiffOpen) {
+              <div class="yaml-diff" aria-label="Изменения в YAML">
+                @for (row of yamlDiff; track $index) {
+                  @if (row.kind === "gap") {
+                    <div class="yaml-diff-gap">… без изменений: {{ row.count }} стр.</div>
+                  } @else {
+                    <div class="yaml-diff-line" [class.add]="row.kind === 'add'" [class.del]="row.kind === 'del'"><span class="yaml-diff-sign">{{ row.kind === "add" ? "+" : row.kind === "del" ? "−" : " " }}</span>{{ row.text }}</div>
+                  }
+                }
+              </div>
+            }
+          </div>
+        }
+
+        @if (levels.length > 0) {
+          <details class="graph-spoiler">
+            <summary>Граф переходов</summary>
+            <app-scenario-graph-part [levels]="getGraphLevels()"
+                                     (levelSelected)="onGraphLevelSelected($event)"></app-scenario-graph-part>
+          </details>
+
+          <details class="graph-spoiler preview-spoiler" (toggle)="onPreviewToggle($event)">
+            <summary>Предпросмотр сценария</summary>
+            <p class="hint-note">
+              Сценарий целиком, как его читают на карточке игры и орги с полномочием
+              «Смотреть сценарий» — вместе с несохранёнными правками.
+            </p>
+            @if (previewGame; as preview) {
+              <app-game-scenario-part [game]="preview" [localUrls]="objectUrls"></app-game-scenario-part>
+            }
+          </details>
+        }
+
+        <div cdkDropList (cdkDropListDropped)="onLevelDrop($event)">
+        @for (level of levels; track level; let li = $index) {
+          <details class="level-card" cdkDrag [cdkDragDisabled]="!isEditable || anyLevelExpanded()"
+                   [class.diff-changed]="levelDiff(li)?.changed && !levelDiff(li)?.isNew"
+                   [class.diff-new]="levelDiff(li)?.isNew"
+                   [class.has-errors]="errorsOfLevel(li).length > 0"
+                   [attr.id]="'scn-level-' + level.id"
+                   [attr.data-level-index]="li"
+                   [open]="level.expanded" (toggle)="onLevelToggle(level, $event)">
+            <summary class="level-summary">
+              <span class="level-caption">
+                @if (isEditable && !anyLevelExpanded()) {
+                  <span class="drag-handle" cdkDragHandle title="Перетащите, чтобы изменить порядок"
+                        (click)="$event.preventDefault(); $event.stopPropagation()"></span>
+                }
+                <span class="level-title">#{{ li + 1 }} ({{ level.id }})</span>
+                @if (errorsOfLevel(li).length; as count) {
+                  <span class="diff-badge error">ошибок: {{ count }}</span>
+                }
+                @if (levelDiff(li); as diff) {
+                  @if (diff.renamedFrom) {
+                    <span class="diff-badge">переименован, было «{{ diff.renamedFrom }}»</span>
+                  }
+                  @if (diff.isNew) {
+                    <span class="diff-badge new">новый</span>
+                  } @else if (diff.moved) {
+                    <span class="diff-badge">перемещён</span>
+                  } @else if (diff.edited) {
+                    <span class="diff-badge">изменён</span>
+                  }
+                }
               </span>
-            }
-          </summary>
-
-          <div class="level-body">
-            <div class="level-head">
-              <div class="level-id">
-                <label>ID уровня</label>
-                <div class="level-id-value">
-                  <code [class.invalid]="!isLevelIdOk(level.id)">{{ level.id || "—" }}</code>
-                  @if (isEditable) {
-                    <button type="button" class="ghost-button icon" (click)="openLevelRename(level)"
-                            title="Переименовать уровень">
-                      <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.edit"/>
-                    </button>
-                  }
-                </div>
-                @if (!isLevelIdOk(level.id)) {
-                  <span class="field-error">Только латинские буквы, цифры, «_» и «-», без пробелов.</span>
-                }
-              </div>
-            </div>
-
-            <!-- 1. Default win key -->
-            <div class="sub-block">
-              <label><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.key"/> Ключ уровня (несколько — через пробел)</label>
-              <input type="text" appKeyHighlight [ngModel]="level.winKeysText"
-                     (ngModelChange)="level.winKeysText = upperKeys($event)"
-                     [disabled]="!isEditable" placeholder="например: SH123 SH321"
-                     [class.diff-changed]="levelDiff(li)?.winKeys && !levelDiff(li)?.isNew"
-                     [class.invalid]="!areKeysOk(level.winKeysText)" />
-              @if (!areKeysOk(level.winKeysText)) {
-                <span class="field-error">Ключ начинается с SH или СХ, дальше только заглавные буквы и цифры (например SH123, СХКЛЮЧ).</span>
+              <span class="level-stats">
+                <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.key"/> условий: {{ conditionsCount(level) }}
+                <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.bonusHint"/> подсказок: {{ hintsCount(level) }}
+              </span>
+              @if (isEditable) {
+                <span class="level-actions">
+                  <button type="button" class="ghost-button icon" (click)="moveLevel(li, -1); $event.preventDefault(); $event.stopPropagation()" [disabled]="li === 0" title="Вверх"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.up"/></button>
+                  <button type="button" class="ghost-button icon" (click)="moveLevel(li, 1); $event.preventDefault(); $event.stopPropagation()" [disabled]="li === levels.length - 1" title="Вниз"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.down"/></button>
+                  <button type="button" class="ghost-button icon danger" (click)="removeLevel(li); $event.preventDefault(); $event.stopPropagation()" title="Удалить уровень"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.remove"/></button>
+                </span>
               }
-            </div>
+            </summary>
 
-            <!-- 2. Auto-finish timer -->
-            <div class="sub-block">
-              <label><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.autoFinish"/> Время автозавершения уровня (минуты; пусто — нет)</label>
-              <input class="time-input" type="number" min="0" [(ngModel)]="level.autoFinishTime" [disabled]="!isEditable"
-                     [class.diff-changed]="levelDiff(li)?.autoFinish && !levelDiff(li)?.isNew"
-                     [class.invalid]="level.autoFinishTime != null && level.autoFinishTime < 0" />
-              @if (level.autoFinishTime != null && level.autoFinishTime < 0) {
-                <span class="field-error">Время не может быть отрицательным.</span>
-              }
-            </div>
-
-            @if (!showEffectConditions && hiddenEffectConditionsCount(level) > 0) {
-              <p class="hint-note collapsed-effects-note">
-                Скрыты ключи и таймеры с эффектами: {{ hiddenEffectConditionsCount(level) }}.
-                Ключ уровня, автозавершение и подсказки доступны ниже.
-              </p>
-            }
-
-            @if (showEffectConditions) {
-              <!-- 3. Effect keys -->
-              <div class="sub-block">
-                <div class="block-head">
-                  <h3><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.key"/> Ключи с эффектами</h3>
-                  @if (isEditable) {
-                    <button type="button" class="ghost-button" (click)="addKeyCondition(level)">+ Ключ</button>
+            <div class="level-body">
+              @if (errorsOfLevel(li).length > 0) {
+                <ul class="level-errors" role="alert" aria-label="Ошибки уровня">
+                  @for (err of errorsOfLevel(li); track $index) {
+                    <li>{{ err.detail }}</li>
                   }
-                </div>
-                @if (levelDiff(li)?.removed?.keyConditions; as removed) {
-                  <p class="diff-removed">Удалено по сравнению с сохранённым: {{ removed }}</p>
-                }
-                @for (c of level.keyConditions; track c; let ci = $index) {
-                  <div class="condition" [class.diff-block]="levelDiff(li)?.keyConditions?.[ci] && !levelDiff(li)?.isNew">
-                    <div class="condition-head">
-                      <input type="text" appKeyHighlight [ngModel]="c.keysText"
-                             (ngModelChange)="c.keysText = upperKeys($event)"
-                             [disabled]="!isEditable" placeholder="например: SHBONUS"
-                             [class.invalid]="!areKeysOk(c.keysText)" />
-                      @if (isEditable) {
-                        <button type="button" class="ghost-button danger" (click)="removeKeyCondition(level, ci)">Удалить</button>
-                      }
-                    </div>
-                    @if (!areKeysOk(c.keysText)) {
-                      <span class="field-error">Ключ начинается с SH или СХ, дальше только заглавные буквы и цифры (например SH123, СХКЛЮЧ).</span>
-                    }
-                    <app-effects-editor
-                      [effects]="c.effects"
-                      [files]="files"
-                      [gameId]="gameId"
-                      [objectUrls]="objectUrls"
-                      [disabled]="!isEditable"
-                      [adminUpload]="adminMode"
-                      [allowLevelUp]="true"
-                      [levelIds]="allLevelIds()"
-                      (fileUploaded)="onHintFileUploaded($event)"
-                      (fileRenamed)="onHintFileRenamed($event)"
-                    ></app-effects-editor>
-                  </div>
-                }
-              </div>
-
-              <!-- 4. Effect timers -->
-              <div class="sub-block">
-                <div class="block-head">
-                  <h3><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.timer"/> Таймеры с эффектами</h3>
-                  @if (isEditable) {
-                    <button type="button" class="ghost-button" (click)="addTimerCondition(level)">+ Таймер</button>
-                  }
-                </div>
-                @if (levelDiff(li)?.removed?.timerConditions; as removed) {
-                  <p class="diff-removed">Удалено по сравнению с сохранённым: {{ removed }}</p>
-                }
-                @for (c of level.timerConditions; track c; let ci = $index) {
-                  <div class="condition" [class.diff-block]="levelDiff(li)?.timerConditions?.[ci] && !levelDiff(li)?.isNew">
-                    <div class="condition-head">
-                      <label class="inline-label">Минута</label>
-                      <input class="time-input" type="number" min="0" [(ngModel)]="c.action_time" [disabled]="!isEditable"
-                             [class.invalid]="c.action_time != null && c.action_time < 0" />
-                      @if (isEditable) {
-                        <button type="button" class="ghost-button danger" (click)="removeTimerCondition(level, ci)">Удалить</button>
-                      }
-                    </div>
-                    @if (c.action_time != null && c.action_time < 0) {
-                      <span class="field-error">Время не может быть отрицательным.</span>
-                    }
-                    <app-effects-editor
-                      [effects]="c.effects"
-                      [files]="files"
-                      [gameId]="gameId"
-                      [objectUrls]="objectUrls"
-                      [disabled]="!isEditable"
-                      [adminUpload]="adminMode"
-                      [allowLevelUp]="false"
-                      (fileUploaded)="onHintFileUploaded($event)"
-                      (fileRenamed)="onHintFileRenamed($event)"
-                    ></app-effects-editor>
-                  </div>
-                }
-              </div>
-            }
-
-            <!-- 5. Time hints -->
-            <div class="sub-block">
-              <div class="block-head">
-                <h3><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.bonusHint"/> Подсказки по времени</h3>
-                @if (isEditable) {
-                  <button type="button" class="ghost-button" (click)="addTimeHint(level)">+ Время</button>
-                }
-              </div>
-
-              @if (levelDiff(li)?.removed?.timeHints; as removed) {
-                <p class="diff-removed">Удалено по сравнению с сохранённым: {{ removed }}</p>
+                </ul>
               }
-              @for (th of level.time_hints; track th; let ti = $index) {
-                <div class="time-hint" [class.diff-block]="levelDiff(li)?.timeHints?.[ti] && !levelDiff(li)?.isNew">
-                  <div class="time-row">
-                    <span class="inline-label">подсказка в</span>
-                    <input class="time-input" type="number" min="0" [(ngModel)]="th.time" [disabled]="!isEditable"
-                           [class.invalid]="th.time < 0" />
-                    <span class="inline-label">мин.</span>
+              <div class="level-head">
+                <div class="level-id">
+                  <label>ID уровня</label>
+                  <div class="level-id-value">
+                    <code [class.invalid]="!isLevelIdOk(level.id)">{{ level.id || "—" }}</code>
                     @if (isEditable) {
-                      <button type="button" class="ghost-button icon danger" (click)="removeTimeHint(level, ti)" title="Удалить подсказку"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.remove"/></button>
+                      <button type="button" class="ghost-button icon" (click)="openLevelRename(level)"
+                              title="Переименовать уровень">
+                        <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.edit"/>
+                      </button>
                     }
                   </div>
-                  @if (th.time < 0) {
-                    <span class="field-error">Время не может быть отрицательным.</span>
+                  @if (!isLevelIdOk(level.id)) {
+                    <span class="field-error">Только латинские буквы, цифры, «_» и «-», без пробелов.</span>
                   }
-                  <div class="hints" cdkDropList (cdkDropListDropped)="onHintDrop(th, $event)">
-                    @for (h of th.hint; track h; let hi = $index) {
-                      <app-hint-editor
-                        cdkDrag [cdkDragDisabled]="!canReorderHints(th)"
-                        [hint]="h"
-                        [index]="hi"
-                        [count]="th.hint.length"
+                </div>
+              </div>
+
+              <!-- 1. Default win key -->
+              <div class="sub-block">
+                <label><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.key"/> Ключ уровня (несколько — через пробел)</label>
+                <input type="text" appKeyHighlight [ngModel]="level.winKeysText"
+                       (ngModelChange)="level.winKeysText = upperKeys($event)"
+                       [disabled]="!isEditable" placeholder="например: SH123 SH321"
+                       [class.diff-changed]="levelDiff(li)?.winKeys && !levelDiff(li)?.isNew"
+                       [class.invalid]="!areKeysOk(level.winKeysText)" />
+                @if (!areKeysOk(level.winKeysText)) {
+                  <span class="field-error">Ключ начинается с SH или СХ, дальше только заглавные буквы и цифры (например SH123, СХКЛЮЧ).</span>
+                }
+              </div>
+
+              <!-- 2. Auto-finish timer -->
+              <div class="sub-block">
+                <label><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.autoFinish"/> Время автозавершения уровня (минуты; пусто — нет)</label>
+                <input class="time-input" type="number" min="0" [(ngModel)]="level.autoFinishTime" [disabled]="!isEditable"
+                       [class.diff-changed]="levelDiff(li)?.autoFinish && !levelDiff(li)?.isNew"
+                       [class.invalid]="level.autoFinishTime != null && level.autoFinishTime < 0" />
+                @if (level.autoFinishTime != null && level.autoFinishTime < 0) {
+                  <span class="field-error">Время не может быть отрицательным.</span>
+                }
+              </div>
+
+              @if (!showEffectConditions && hiddenEffectConditionsCount(level) > 0) {
+                <p class="hint-note collapsed-effects-note">
+                  Скрыты ключи и таймеры с эффектами: {{ hiddenEffectConditionsCount(level) }}.
+                  Ключ уровня, автозавершение и подсказки доступны ниже.
+                </p>
+              }
+
+              @if (showEffectConditions) {
+                <!-- 3. Effect keys -->
+                <div class="sub-block">
+                  <div class="block-head">
+                    <h3><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.key"/> Ключи с эффектами</h3>
+                    @if (isEditable) {
+                      <button type="button" class="ghost-button" (click)="addKeyCondition(level)">+ Ключ</button>
+                    }
+                  </div>
+                  @if (levelDiff(li)?.removed?.keyConditions; as removed) {
+                    <p class="diff-removed">Удалено по сравнению с сохранённым: {{ removed }}</p>
+                  }
+                  @for (c of level.keyConditions; track c; let ci = $index) {
+                    <div class="condition" [class.diff-block]="levelDiff(li)?.keyConditions?.[ci] && !levelDiff(li)?.isNew">
+                      <div class="condition-head">
+                        <input type="text" appKeyHighlight [ngModel]="c.keysText"
+                               (ngModelChange)="c.keysText = upperKeys($event)"
+                               [disabled]="!isEditable" placeholder="например: SHBONUS"
+                               [class.invalid]="!areKeysOk(c.keysText)" />
+                        @if (isEditable) {
+                          <button type="button" class="ghost-button danger" (click)="removeKeyCondition(level, ci)">Удалить</button>
+                        }
+                      </div>
+                      @if (!areKeysOk(c.keysText)) {
+                        <span class="field-error">Ключ начинается с SH или СХ, дальше только заглавные буквы и цифры (например SH123, СХКЛЮЧ).</span>
+                      }
+                      <app-effects-editor
+                        [effects]="c.effects"
                         [files]="files"
                         [gameId]="gameId"
                         [objectUrls]="objectUrls"
                         [disabled]="!isEditable"
                         [adminUpload]="adminMode"
-                        (remove)="removeHint(th, hi)"
-                        (move)="moveHint(th, hi, $event)"
+                        [allowLevelUp]="true"
+                        [levelIds]="allLevelIds()"
                         (fileUploaded)="onHintFileUploaded($event)"
                         (fileRenamed)="onHintFileRenamed($event)"
-                      >
-                        <span class="drag-handle" hintDragHandle cdkDragHandle title="Перетащите, чтобы изменить порядок"
-                              [class.is-hidden]="!canReorderHints(th)"></span>
-                      </app-hint-editor>
+                      ></app-effects-editor>
+                    </div>
+                  }
+                </div>
+
+                <!-- 4. Effect timers -->
+                <div class="sub-block">
+                  <div class="block-head">
+                    <h3><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.timer"/> Таймеры с эффектами</h3>
+                    @if (isEditable) {
+                      <button type="button" class="ghost-button" (click)="addTimerCondition(level)">+ Таймер</button>
                     }
                   </div>
-                  @if (isEditable) {
-                    <app-hint-type-picker label="+ контент" (picked)="addHint(th, $event)"></app-hint-type-picker>
+                  @if (levelDiff(li)?.removed?.timerConditions; as removed) {
+                    <p class="diff-removed">Удалено по сравнению с сохранённым: {{ removed }}</p>
+                  }
+                  @for (c of level.timerConditions; track c; let ci = $index) {
+                    <div class="condition" [class.diff-block]="levelDiff(li)?.timerConditions?.[ci] && !levelDiff(li)?.isNew">
+                      <div class="condition-head">
+                        <label class="inline-label">Минута</label>
+                        <input class="time-input" type="number" min="0" [(ngModel)]="c.action_time" [disabled]="!isEditable"
+                               [class.invalid]="c.action_time != null && c.action_time < 0" />
+                        @if (isEditable) {
+                          <button type="button" class="ghost-button danger" (click)="removeTimerCondition(level, ci)">Удалить</button>
+                        }
+                      </div>
+                      @if (c.action_time != null && c.action_time < 0) {
+                        <span class="field-error">Время не может быть отрицательным.</span>
+                      }
+                      <app-effects-editor
+                        [effects]="c.effects"
+                        [files]="files"
+                        [gameId]="gameId"
+                        [objectUrls]="objectUrls"
+                        [disabled]="!isEditable"
+                        [adminUpload]="adminMode"
+                        [allowLevelUp]="false"
+                        (fileUploaded)="onHintFileUploaded($event)"
+                        (fileRenamed)="onHintFileRenamed($event)"
+                      ></app-effects-editor>
+                    </div>
                   }
                 </div>
               }
+
+              <!-- 5. Time hints -->
+              <div class="sub-block">
+                <div class="block-head">
+                  <h3><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.bonusHint"/> Подсказки по времени</h3>
+                  @if (isEditable) {
+                    <button type="button" class="ghost-button" (click)="addTimeHint(level)">+ Время</button>
+                  }
+                </div>
+
+                @if (levelDiff(li)?.removed?.timeHints; as removed) {
+                  <p class="diff-removed">Удалено по сравнению с сохранённым: {{ removed }}</p>
+                }
+                @for (th of level.time_hints; track th; let ti = $index) {
+                  <div class="time-hint" [class.diff-block]="levelDiff(li)?.timeHints?.[ti] && !levelDiff(li)?.isNew">
+                    <div class="time-row">
+                      <span class="inline-label">подсказка в</span>
+                      <input class="time-input" type="number" min="0" [(ngModel)]="th.time" [disabled]="!isEditable"
+                             [class.invalid]="th.time < 0" />
+                      <span class="inline-label">мин.</span>
+                      @if (isEditable) {
+                        <button type="button" class="ghost-button icon danger" (click)="removeTimeHint(level, ti)" title="Удалить подсказку"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.remove"/></button>
+                      }
+                    </div>
+                    @if (th.time < 0) {
+                      <span class="field-error">Время не может быть отрицательным.</span>
+                    }
+                    <div class="hints" cdkDropList (cdkDropListDropped)="onHintDrop(th, $event)">
+                      @for (h of th.hint; track h; let hi = $index) {
+                        <app-hint-editor
+                          cdkDrag [cdkDragDisabled]="!canReorderHints(th)"
+                          [hint]="h"
+                          [index]="hi"
+                          [count]="th.hint.length"
+                          [files]="files"
+                          [gameId]="gameId"
+                          [objectUrls]="objectUrls"
+                          [disabled]="!isEditable"
+                          [adminUpload]="adminMode"
+                          (remove)="removeHint(th, hi)"
+                          (move)="moveHint(th, hi, $event)"
+                          (fileUploaded)="onHintFileUploaded($event)"
+                          (fileRenamed)="onHintFileRenamed($event)"
+                        >
+                          <span class="drag-handle" hintDragHandle cdkDragHandle title="Перетащите, чтобы изменить порядок"
+                                [class.is-hidden]="!canReorderHints(th)"></span>
+                        </app-hint-editor>
+                      }
+                    </div>
+                    @if (isEditable) {
+                      <app-hint-type-picker label="+ контент" (picked)="addHint(th, $event)"></app-hint-type-picker>
+                    }
+                  </div>
+                }
+              </div>
             </div>
-          </div>
-        </details>
-      }
+          </details>
+        }
+        </div>
       </div>
     </div>
 
-    <!-- Files -->
-    <div class="block">
-      <h2><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.files"/> Файлы</h2>
-      <p class="hint-note">Все загруженные файлы игры. Загружать можно и прямо из подсказки.</p>
-      @if (files.length > 0) {
-        <ul class="files-list">
-          @for (f of files; track f.guid) {
-            <li>
-              @if (renamingGuid === f.guid) {
-                <div class="file-rename">
-                  <input type="text" [(ngModel)]="renameValue" [disabled]="isRenaming"
-                         placeholder="Имя файла без расширения" (keydown.enter)="confirmRename(f)" (keydown.escape)="cancelRename()" />
-                  @if (f.extension) {
-                    <span class="file-extension">{{ f.extension }}</span>
-                  }
-                  <button type="button" class="ghost-button icon" (click)="confirmRename(f)" [disabled]="isRenaming" title="Сохранить"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.check"/></button>
-                  <button type="button" class="ghost-button icon" (click)="cancelRename()" [disabled]="isRenaming" title="Отмена"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.close"/></button>
-                </div>
-              } @else {
-                <div class="file-info">
-                  <span class="file-name"><mat-icon class="app-icon-inline" [svgIcon]="fileIcon(f)"/> {{ fileLabel(f) }}</span>
-                  <div class="file-info-right">
-                    @if (fileContentTypeLabel(f)) {
-                      <span class="file-type">{{ fileContentTypeLabel(f) }}</span>
+    <div class="tab-panel" role="tabpanel" id="editor-tab-files" aria-labelledby="editor-tab-files-button"
+         [hidden]="activeTab !== 'files'">
+      <!-- Files -->
+      <div class="block">
+        <h2><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.files"/> Файлы</h2>
+        <p class="hint-note">Все загруженные файлы игры. Загружать можно и прямо из подсказки.</p>
+        @if (files.length > 0) {
+          <ul class="files-list">
+            @for (f of files; track f.guid) {
+              <li>
+                @if (renamingGuid === f.guid) {
+                  <div class="file-rename">
+                    <input type="text" [(ngModel)]="renameValue" [disabled]="isRenaming"
+                           placeholder="Имя файла без расширения" (keydown.enter)="confirmRename(f)" (keydown.escape)="cancelRename()" />
+                    @if (f.extension) {
+                      <span class="file-extension">{{ f.extension }}</span>
                     }
-                    @if (isEditable && !adminMode) {
-                      <button type="button" class="ghost-button icon" (click)="startRename(f)" title="Переименовать"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.edit"/></button>
-                      <button type="button" class="ghost-button icon danger" (click)="deleteFile(f)" [disabled]="deletingGuid === f.guid" title="Удалить файл"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.remove"/></button>
-                    }
+                    <button type="button" class="ghost-button icon" (click)="confirmRename(f)" [disabled]="isRenaming" title="Сохранить"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.check"/></button>
+                    <button type="button" class="ghost-button icon" (click)="cancelRename()" [disabled]="isRenaming" title="Отмена"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.close"/></button>
                   </div>
-                </div>
-              }
-              @switch (filePreviewKind(f)) {
-                @case ("image") {
-                  <app-image-lightbox [src]="fileUrl(f)"></app-image-lightbox>
+                } @else {
+                  <div class="file-info">
+                    <span class="file-name"><mat-icon class="app-icon-inline" [svgIcon]="fileIcon(f)"/> {{ fileLabel(f) }}</span>
+                    <div class="file-info-right">
+                      @if (fileContentTypeLabel(f)) {
+                        <span class="file-type">{{ fileContentTypeLabel(f) }}</span>
+                      }
+                      @if (isEditable && !adminMode) {
+                        <button type="button" class="ghost-button icon" (click)="startRename(f)" title="Переименовать"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.edit"/></button>
+                        <button type="button" class="ghost-button icon danger" (click)="deleteFile(f)" [disabled]="deletingGuid === f.guid" title="Удалить файл"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.remove"/></button>
+                      }
+                    </div>
+                  </div>
                 }
-                @case ("video") {
-                  <video class="file-preview" [src]="fileUrl(f)" controls preload="none" [appMediaError]="'видео'"></video>
+                @switch (filePreviewKind(f)) {
+                  @case ("image") {
+                    <app-image-lightbox [src]="fileUrl(f)"></app-image-lightbox>
+                  }
+                  @case ("video") {
+                    <video class="file-preview" [src]="fileUrl(f)" controls preload="none" [appMediaError]="'видео'"></video>
+                  }
+                  @case ("video_note") {
+                    <app-video-note [src]="fileUrl(f)"></app-video-note>
+                  }
+                  @case ("audio") {
+                    <audio class="file-preview-audio" [src]="fileUrl(f)" controls preload="none" [appMediaError]="'аудио'"></audio>
+                  }
                 }
-                @case ("video_note") {
-                  <app-video-note [src]="fileUrl(f)"></app-video-note>
-                }
-                @case ("audio") {
-                  <audio class="file-preview-audio" [src]="fileUrl(f)" controls preload="none" [appMediaError]="'аудио'"></audio>
-                }
-              }
-            </li>
-          }
-        </ul>
-      }
-      @if (isEditable) {
-        <label class="upload-button" [class.busy]="isUploading">
-          <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.upload"/> {{ isUploading ? "Загрузка..." : "Загрузить файл" }}
-          <input type="file" hidden (change)="onFileSelected($event)" [disabled]="isUploading" />
-        </label>
-      }
-    </div>
-
-    <!-- Scenario as a file -->
-    <div class="block">
-      <h2><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.text"/> Сценарий в YAML</h2>
-      <p class="hint-note">
-        Сценарий целиком текстом: правьте его прямо здесь, скачайте файл, чтобы хранить
-        рядом с остальными материалами игры, или вставьте готовый — хоть из другой игры.
-        Файлы (фото, аудио, видео) в документ не попадают — только их имена: загрузите
-        их в игру сами, и подсказки свяжутся с ними по имени.
-        Чтобы перенести игру вместе с файлами, скачайте zip — такой же архив
-        понимает бот, а загрузить его обратно можно на странице списка игр.
-        В zip попадает сохранённая игра, а не то, что сейчас в редакторе.
-      </p>
-      <div class="yaml-actions">
-        <button type="button" class="ghost-button" (click)="exportYaml()">
-          <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.download"/> Скачать YAML
-        </button>
-        <button type="button" class="ghost-button" (click)="exportZip()"
-                [disabled]="isExportingZip">
-          <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.download"/>
-          {{ isExportingZip ? "Собираем..." : "Скачать zip с файлами" }}
-        </button>
-        <button type="button" class="ghost-button" (click)="toggleYamlEditor()">
-          <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.edit"/>
-          {{ isYamlOpen ? "Скрыть текст" : "Показать текст" }}
-        </button>
+              </li>
+            }
+          </ul>
+        }
+        <ng-container *ngTemplateOutlet="missingFilesNotice"></ng-container>
         @if (isEditable) {
-          <label class="upload-button" [class.busy]="isImporting">
-            <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.upload"/>
-            {{ isImporting ? "Читаем..." : "Загрузить YAML" }}
-            <input type="file" hidden accept=".yaml,.yml,text/yaml,application/yaml"
-                   (change)="onYamlSelected($event)" [disabled]="isImporting" />
+          <label class="upload-button" [class.busy]="isUploading">
+            <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.upload"/> {{ isUploading ? "Загрузка..." : "Загрузить файл" }}
+            <input type="file" hidden (change)="onFileSelected($event)" [disabled]="isUploading" />
           </label>
         }
       </div>
+    </div>
 
-      @if (isYamlOpen) {
-        <textarea class="yaml-text" rows="20" spellcheck="false" wrap="off"
-                  aria-label="Сценарий в YAML"
-                  [(ngModel)]="yamlText" (ngModelChange)="onYamlTextChange()"
-                  [disabled]="isImporting"></textarea>
+    <div class="tab-panel" role="tabpanel" id="editor-tab-yaml" aria-labelledby="editor-tab-yaml-button"
+         [hidden]="activeTab !== 'yaml'">
+      <!-- Scenario as a file -->
+      <div class="block">
+        <h2><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.text"/> Сценарий в YAML</h2>
+        <p class="hint-note">
+          Сценарий целиком текстом: правьте его прямо здесь, скачайте файл, чтобы хранить
+          рядом с остальными материалами игры, или вставьте готовый — хоть из другой игры.
+          Файлы (фото, аудио, видео) в документ не попадают — только их имена: загрузите
+          их в игру сами, и подсказки свяжутся с ними по имени.
+          Чтобы перенести игру вместе с файлами, скачайте zip — такой же архив
+          понимает бот, а загрузить его обратно можно на странице списка игр.
+          В zip попадает сохранённая игра, а не то, что сейчас в редакторе.
+        </p>
         <div class="yaml-actions">
-          <button type="button" class="ghost-button" (click)="refreshYamlText()">
-            Обновить из редактора
+          <button type="button" class="ghost-button" (click)="exportYaml()">
+            <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.download"/> Скачать YAML
+          </button>
+          <button type="button" class="ghost-button" (click)="exportZip()"
+                  [disabled]="isExportingZip">
+            <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.download"/>
+            {{ isExportingZip ? "Собираем..." : "Скачать zip с файлами" }}
+          </button>
+          <button type="button" class="ghost-button" (click)="toggleYamlEditor()">
+            <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.edit"/>
+            {{ isYamlOpen ? "Скрыть текст" : "Показать текст" }}
           </button>
           @if (isEditable) {
-            <button type="button" class="primary" (click)="applyYamlText()" [disabled]="isImporting">
-              Применить к редактору
+            <label class="upload-button" [class.busy]="isImporting">
+              <mat-icon class="app-icon-inline" [svgIcon]="AppIcon.upload"/>
+              {{ isImporting ? "Читаем..." : "Загрузить YAML" }}
+              <input type="file" hidden accept=".yaml,.yml,text/yaml,application/yaml"
+                     (change)="onYamlSelected($event)" [disabled]="isImporting" />
+            </label>
+          }
+        </div>
+
+        @if (isYamlOpen) {
+          <textarea class="yaml-text" rows="20" spellcheck="false" wrap="off"
+                    aria-label="Сценарий в YAML"
+                    [(ngModel)]="yamlText" (ngModelChange)="onYamlTextChange()"
+                    [disabled]="isImporting"></textarea>
+          <div class="yaml-actions">
+            <button type="button" class="ghost-button" (click)="refreshYamlText()">
+              Обновить из редактора
+            </button>
+            @if (isEditable) {
+              <button type="button" class="primary" (click)="applyYamlText()" [disabled]="isImporting">
+                Применить к редактору
+              </button>
+            }
+          </div>
+          @if (yamlError) {
+            <p class="warn">{{ yamlError }}</p>
+          }
+        }
+
+        @if (isEditable) {
+          <p class="hint-note">
+            «Применить» и загрузка файла заменяют все уровни в редакторе; в игре ничего
+            не меняется, пока вы не сохраните сценарий.
+          </p>
+        }
+
+        <ng-container *ngTemplateOutlet="missingFilesNotice"></ng-container>
+      </div>
+    </div>
+
+    <div class="tab-panel" role="tabpanel" id="editor-tab-settings" aria-labelledby="editor-tab-settings-button"
+         [hidden]="activeTab !== 'settings'">
+      @if (!adminMode) {
+        <!-- Planned start -->
+        <div class="block">
+          <h2>Планируемый старт</h2>
+          <div class="start-row">
+            <input type="datetime-local" [(ngModel)]="startAtLocal" [disabled]="!isEditable" />
+            <button type="button" class="primary" (click)="saveStartAt()" [disabled]="!isEditable">Сохранить</button>
+            <button type="button" class="ghost-button" (click)="clearStartAt()" [disabled]="!isEditable">Отменить старт</button>
+          </div>
+        </div>
+      }
+
+      <!-- Game name -->
+      <div class="block">
+        <label for="gameName">Название игры</label>
+        <div class="name-row">
+          <input id="gameName" type="text" [(ngModel)]="name" [disabled]="!isEditable"
+                 [class.diff-changed]="nameChanged"
+                 (keydown.enter)="renameGame()" />
+          @if (!adminMode) {
+            <button type="button" class="primary" (click)="renameGame()" [disabled]="!canRename">
+              {{ isRenamingGame ? "Переименовываем..." : "Переименовать" }}
             </button>
           }
         </div>
-        @if (yamlError) {
-          <p class="warn">{{ yamlError }}</p>
+        @if (adminMode) {
+          <p class="hint-note">Название сохраняется вместе со сценарием.</p>
         }
-      }
+      </div>
 
-      @if (isEditable) {
-        <p class="hint-note">
-          «Применить» и загрузка файла заменяют все уровни в редакторе; в игре ничего
-          не меняется, пока вы не сохраните сценарий.
-        </p>
-      }
-
-      @if (missingFiles.length > 0) {
-        <div class="missing-files">
-          <p class="warn">
-            Подсказки ссылаются на файлы, которых нет в игре ({{ missingFiles.length }}).
-            Загрузите их в разделе «Файлы» с теми же именами и нажмите «Привязать файлы».
-          </p>
-          <ul>
-            @for (f of missingFiles; track f.guid) {
-              <li>{{ missingFileLabel(f) }}</li>
+      @if (adminMode) {
+        <!-- Author (admin only, applied with the next save) -->
+        <div class="block">
+          <h2>Автор</h2>
+          @if (game.author) {
+            <p class="hint-note">Текущий автор: {{ playerLabel(game.author) }}</p>
+          }
+          @if (pendingAuthor) {
+            <div class="author-pending">
+              <span>Новый автор: <strong>{{ playerLabel(pendingAuthor) }}</strong> — будет назначен при сохранении сценария.</span>
+              <button type="button" class="ghost-button" (click)="clearPendingAuthor()">Отменить</button>
+            </div>
+          } @else if (isEditable) {
+            <input type="text" [ngModel]="authorQuery" (ngModelChange)="onAuthorQueryChange($event)"
+                   placeholder="Поиск игрока по username" />
+            @if (isSearchingAuthors) {
+              <p class="hint-note">Поиск...</p>
             }
-          </ul>
-          <button type="button" class="ghost-button" (click)="onRelinkClick()">Привязать файлы</button>
+            @if (authorResults.length > 0) {
+              <ul class="author-results">
+                @for (player of authorResults; track player.id) {
+                  <li>
+                    <button type="button" class="link-button" (click)="selectAuthor(player)">{{ playerLabel(player) }}</button>
+                  </li>
+                }
+              </ul>
+            }
+          }
         </div>
+      } @else {
+        <!-- Organizers -->
+        <app-organizers-editor [gameId]="gameId"></app-organizers-editor>
       }
+
+      <!-- The release lives on its own page: it has nothing to do with the
+           scenario, and its own "Сохранить" next to the scenario's confused. -->
+      <div class="block release-link-block">
+        <div class="block-head">
+          <h2><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.bonusHint"/> Релиз игры</h2>
+        </div>
+        <p class="hint-note">
+          Промо, которое публикуется примерно за неделю до игры: баннер, текст про тему,
+          карта района. Необязательно — без релиза игра идёт как обычно.
+        </p>
+        <a class="ghost-button" [routerLink]="releaseLink">Открыть релиз</a>
+      </div>
     </div>
 
-    <!-- Validation errors -->
+    <!-- Validation errors: under every tab, next to the save button they
+         block; each one leads to where it can be fixed. -->
     @if (validationErrors.length > 0) {
-      <div class="block errors">
+      <div class="block errors" role="alert">
         <h3>Ошибки проверки</h3>
         <ul>
-          @for (err of validationErrors; track err) {
-            <li>{{ err }}</li>
+          @for (err of validationErrors; track $index) {
+            <li><button type="button" class="link-button" (click)="goToError(err)">{{ err.text }}</button></li>
           }
         </ul>
       </div>
@@ -644,3 +675,20 @@
     </form>
   </div>
 }
+
+<ng-template #missingFilesNotice>
+  @if (missingFiles.length > 0) {
+    <div class="missing-files">
+      <p class="warn">
+        Подсказки ссылаются на файлы, которых нет в игре ({{ missingFiles.length }}).
+        Загрузите их на вкладке «Файлы» с теми же именами и нажмите «Привязать файлы».
+      </p>
+      <ul>
+        @for (f of missingFiles; track f.guid) {
+          <li>{{ missingFileLabel(f) }}</li>
+        }
+      </ul>
+      <button type="button" class="ghost-button" (click)="onRelinkClick()">Привязать файлы</button>
+    </div>
+  }
+</ng-template>

@@ -493,6 +493,102 @@ input.time-input {
   font-size: 0.9rem;
 }
 
+.errors li + li {
+  margin-top: 0.3rem;
+}
+
+// Each error leads to its tab and level; read as the error, not as a link.
+.errors .link-button {
+  color: inherit;
+  text-align: left;
+}
+
+// Tabs: one section of the editor at a time (issue #171).
+.editor-tabs {
+  // an error's link scrolls here; stay clear of the pinned app header
+  scroll-margin-top: calc(var(--app-header-height) + 0.5rem);
+  display: flex;
+  gap: 0.35rem;
+  margin: 1rem 0;
+  padding: 0.25rem;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-surface);
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.editor-tab {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: none;
+  border-radius: 999px;
+  padding: 0.5rem 0.85rem;
+  background: transparent;
+  color: var(--app-muted-text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &.active {
+    background: var(--app-accent);
+    color: var(--app-accent-contrast);
+  }
+}
+
+@media (max-width: 480px) {
+  .editor-tab {
+    padding: 0.5rem 0.6rem;
+  }
+}
+
+.tab-alert {
+  min-width: 1.25rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: #c62828;
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  text-align: center;
+}
+
+.tab-panel[hidden] {
+  display: none;
+}
+
+// A level with errors: marked in its caption, listed at the top of its body.
+.level-card.has-errors {
+  border-color: #c62828;
+}
+
+.level-card {
+  // an error's link scrolls a level here; stay clear of the pinned app header
+  scroll-margin-top: calc(var(--app-header-height) + 0.5rem);
+}
+
+.level-errors {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.85rem 0.6rem 1.8rem;
+  border: 1px solid #c62828;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--app-surface) 92%, #c62828);
+  color: #c62828;
+  font-size: 0.9rem;
+}
+
+.level-errors li + li {
+  margin-top: 0.25rem;
+}
+
 .actions-bar {
   position: sticky;
   bottom: 0;
@@ -625,6 +721,11 @@ input.diff-changed {
 .diff-badge.new {
   color: #1b5e2f;
   background: color-mix(in srgb, var(--app-surface) 70%, $diff-new);
+}
+
+.diff-badge.error {
+  color: #fff;
+  background: #c62828;
 }
 
 .diff-removed,
