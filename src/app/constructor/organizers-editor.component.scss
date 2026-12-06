@@ -354,6 +354,19 @@
   gap: 0.75rem;
 }
 
+.org-modal-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+// Same note as on the player card.
+.author-note {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #166534;
+}
+
 .org-modal-title {
   margin: 0;
   font-size: 1.15rem;

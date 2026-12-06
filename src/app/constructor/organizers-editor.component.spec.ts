@@ -71,12 +71,20 @@ describe("OrganizersEditorComponent", () => {
     expect(modal).not.toBeNull();
     expect(modal?.textContent).toContain("Василий @vasya_tg");
     expect(modal?.textContent).toContain("без команды");
+    expect(modal?.querySelector(".author-note")).toBeNull();
     expect(notifications.createOrgInvite).not.toHaveBeenCalled();
 
     component.addOrganizer();
     fixture.detectChanges();
     expect(notifications.createOrgInvite).toHaveBeenCalledWith(1, 7);
     expect(fixture.nativeElement.querySelector(".org-modal")).toBeNull();
+  });
+
+  it("notes in the modal that the player can create teams and games", () => {
+    component.selectPlayer({...player, can_be_author: true});
+    fixture.detectChanges();
+    const note = fixture.nativeElement.querySelector(".org-modal .author-note");
+    expect(note?.textContent).toContain("Может создавать команды и писать игры");
   });
 
   it("closes the modal on cancel without inviting", () => {

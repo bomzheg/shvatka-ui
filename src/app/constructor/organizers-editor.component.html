@@ -148,7 +148,12 @@
   <div class="org-modal-overlay" (click)="closeSelectedPlayer()">
     <div class="org-modal" (click)="$event.stopPropagation()"
          role="dialog" aria-modal="true" aria-labelledby="org-modal-title">
-      <h2 id="org-modal-title" class="org-modal-title">{{ player.name_mention }}</h2>
+      <div class="org-modal-head">
+        <h2 id="org-modal-title" class="org-modal-title">{{ player.name_mention }}</h2>
+        @if (player.can_be_author) {
+          <p class="author-note">Может создавать команды и писать игры</p>
+        }
+      </div>
 
       @if (isLoadingSelected) {
         <div class="loading-state" aria-live="polite">
@@ -173,8 +178,6 @@
             <dt>Сыграно игр</dt>
             <dd>{{ stat.played_games.length }}</dd>
           }
-          <dt>Аппрув</dt>
-          <dd>{{ player.can_be_author ? "есть" : "нет" }}</dd>
         </dl>
         <a class="profile-link" [routerLink]="['/players', player.id]" target="_blank">Открыть профиль</a>
       }
