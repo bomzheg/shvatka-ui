@@ -111,11 +111,13 @@
       }
 
       <div class="search-wrap">
+        <label class="search-label" for="org-search-input">Любой игрок</label>
         <div class="search-input-row">
           <input
+            id="org-search-input"
             type="text"
             class="search-input"
-            placeholder="Имя пользователя..."
+            placeholder="Имя из Telegram, в движке или с форума"
             [ngModel]="searchQuery"
             (ngModelChange)="onSearchQueryChange($event)"
             name="orgSearch"
@@ -138,21 +140,62 @@
           </ul>
         }
       </div>
+    </div>
+  }
+</div>
 
-      @if (selectedPlayer) {
-        <div class="selected-player-card">
-          <span>Выбран: <strong>{{ selectedPlayer.name_mention }}</strong></span>
-          <button type="button" class="btn-clear" (click)="clearSelectedPlayer()" aria-label="Отменить выбор"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.close"/></button>
+@if (selectedPlayer; as player) {
+  <div class="org-modal-overlay" (click)="closeSelectedPlayer()">
+    <div class="org-modal" (click)="$event.stopPropagation()"
+         role="dialog" aria-modal="true" aria-labelledby="org-modal-title">
+      <div class="org-modal-head">
+        <h2 id="org-modal-title" class="org-modal-title">{{ player.name_mention }}</h2>
+        @if (player.can_be_author) {
+          <p class="author-note">Может создавать команды и писать игры</p>
+        }
+      </div>
+
+      @if (isLoadingSelected) {
+        <div class="loading-state" aria-live="polite">
+          <span class="loading-spinner"></span>
+          Загрузка карточки игрока...
         </div>
+      } @else {
+        <dl class="player-facts">
+          @if (selectedTgLabel; as tg) {
+            <dt>Telegram</dt>
+            <dd>{{ tg }}</dd>
+          }
+          <dt>Команда</dt>
+          <dd>
+            @if (selectedProfile?.player_in_team; as pit) {
+              {{ memberEmoji(pit.emoji, pit.role) }} {{ pit.team.name }}
+            } @else {
+              без команды
+            }
+          </dd>
+          @if (selectedStat; as stat) {
+            <dt>Сыграно игр</dt>
+            <dd>{{ stat.played_games.length }}</dd>
+          }
+        </dl>
+        <a class="profile-link" [routerLink]="['/players', player.id]">Открыть профиль</a>
+      }
 
-        <button type="button" class="primary" [disabled]="isAdding" (click)="addOrganizer()">
+      @if (selectedIsOrganizer) {
+        <p class="prefer-invite-warning">Этот игрок уже организатор игры.</p>
+      }
+
+      <div class="org-modal-actions">
+        <button type="button" class="ghost-button" (click)="closeSelectedPlayer()">Отмена</button>
+        <button type="button" class="primary" [disabled]="isAdding || selectedIsOrganizer" (click)="addOrganizer()">
           @if (hardAdd) {
             {{ isAdding ? "Добавление..." : "Добавить в организаторы" }}
           } @else {
             {{ isAdding ? "Отправка..." : "Пригласить в организаторы" }}
           }
         </button>
-      }
+      </div>
     </div>
-  }
-</div>
+  </div>
+}
