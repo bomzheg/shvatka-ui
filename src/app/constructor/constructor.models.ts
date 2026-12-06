@@ -476,15 +476,28 @@ function collectGuids(hints: HintPayload[] | undefined, sink: Set<string>) {
   }
 }
 
-export function validateScenario(scenario: ScenarioPayload): string[] {
-  const errors: string[] = [];
+/** Where in the editor a validation error can be fixed. */
+export type ScenarioErrorSection = "settings" | "levels" | "files";
+
+export interface ScenarioError {
+  section: ScenarioErrorSection;
+  /** Position of the level the error is about, when it is about one. */
+  levelIndex?: number;
+  /** The error without the level it is about, for showing inside that level. */
+  detail: string;
+  /** The error with its level spelled out, for a list of the whole scenario. */
+  text: string;
+}
+
+export function validateScenario(scenario: ScenarioPayload): ScenarioError[] {
+  const errors: ScenarioError[] = [];
 
   if (!scenario.name || scenario.name.trim().length === 0) {
-    errors.push("Название игры не может быть пустым.");
+    errors.push(sectionError("settings", "Название игры не может быть пустым."));
   }
 
   if (scenario.levels.length === 0) {
-    errors.push("В игре должен быть хотя бы один уровень.");
+    errors.push(sectionError("levels", "В игре должен быть хотя бы один уровень."));
   }
 
   const levelIds = scenario.levels.map(l => l.id);
@@ -493,35 +506,45 @@ export function validateScenario(scenario: ScenarioPayload): string[] {
 
   scenario.levels.forEach((level, index) => {
     const label = `Уровень ${index + 1}${level.id ? ` (${level.id})` : ""}`;
+    const conditionNames = nameConditions(level.conditions);
+    const levelError = (message: string, condition?: number) => {
+      const where = condition === undefined ? "" : `${conditionNames[condition]}: `;
+      errors.push({
+        section: "levels",
+        levelIndex: index,
+        detail: capitalize(where + message),
+        text: condition === undefined ? `${label}: ${message}` : `${label}, ${where}${message}`,
+      });
+    };
 
     if (!isValidLevelId(level.id)) {
-      errors.push(`${label}: идентификатор уровня должен соответствовать ^[a-zA-Z0-9_-]+$.`);
+      levelError(`идентификатор уровня должен соответствовать ^[a-zA-Z0-9_-]+$.`);
     }
     if (levelIds.indexOf(level.id) !== index) {
-      errors.push(`${label}: идентификатор уровня повторяется.`);
+      levelError(`идентификатор уровня повторяется.`);
     }
 
     const times = level.time_hints.map(t => t.time);
     if (!times.includes(0)) {
-      errors.push(`${label}: должна быть подсказка для времени 0.`);
+      levelError(`должна быть подсказка для времени 0.`);
     }
     const seenTimes = new Set<number>();
     level.time_hints.forEach(th => {
       if (th.time < 0) {
-        errors.push(`${label}: время подсказки не может быть отрицательным (${th.time}).`);
+        levelError(`время подсказки не может быть отрицательным (${th.time}).`);
       }
       if (seenTimes.has(th.time)) {
-        errors.push(`${label}: время ${th.time} повторяется в подсказках.`);
+        levelError(`время ${th.time} повторяется в подсказках.`);
       }
       seenTimes.add(th.time);
       if (!th.hint || th.hint.length === 0) {
-        errors.push(`${label}: у подсказки на время ${th.time} пустой список.`);
+        levelError(`у подсказки на время ${th.time} пустой список.`);
       }
       collectGuids(th.hint, usedGuids);
     });
 
     if (level.conditions.length === 0) {
-      errors.push(`${label}: должно быть хотя бы одно условие.`);
+      levelError(`должно быть хотя бы одно условие.`);
     }
 
     const winKeys = level.conditions.filter(c => c.type === ScenarioConditionType.winKey);
@@ -532,13 +555,13 @@ export function validateScenario(scenario: ScenarioPayload): string[] {
         && c.effects?.level_up === true);
 
     if (!hasWin) {
-      errors.push(`${label}: нет условия победы (WIN_KEY или эффект с переходом на уровень).`);
+      levelError(`нет условия победы (WIN_KEY или эффект с переходом на уровень).`);
     }
     if (winKeys.length > 1) {
-      errors.push(`${label}: допускается не более одного условия WIN_KEY.`);
+      levelError(`допускается не более одного условия WIN_KEY.`);
     }
     if (winningTimers.length > 1) {
-      errors.push(`${label}: допускается не более одного победного таймера.`);
+      levelError(`допускается не более одного победного таймера.`);
     }
 
     const keySeen = new Set<string>();
@@ -546,43 +569,42 @@ export function validateScenario(scenario: ScenarioPayload): string[] {
     const timerTimes = new Set<number>();
 
     level.conditions.forEach((c, ci) => {
-      const cl = `${label}, условие ${ci + 1}`;
       if (c.type === ScenarioConditionType.winKey || c.type === ScenarioConditionType.effectsKey) {
         const keys = c.keys ?? [];
         if (keys.length === 0) {
-          errors.push(`${cl}: список ключей пуст.`);
+          levelError(`список ключей пуст.`, ci);
         }
         keys.forEach(k => {
           if (!isValidKey(k)) {
-            errors.push(`${cl}: ключ «${k}» имеет неверный формат.`);
+            levelError(`ключ «${k}» имеет неверный формат.`, ci);
           }
           if (keySeen.has(k)) {
-            errors.push(`${cl}: ключ «${k}» используется в нескольких условиях уровня.`);
+            levelError(`ключ «${k}» используется в нескольких условиях уровня.`, ci);
           }
           keySeen.add(k);
         });
       }
       if (c.type === ScenarioConditionType.effectsTimer) {
         if (typeof c.action_time !== "number") {
-          errors.push(`${cl}: не задано время срабатывания таймера.`);
+          levelError(`не задано время срабатывания таймера.`, ci);
         } else if (c.action_time < 0) {
-          errors.push(`${cl}: время таймера не может быть отрицательным (${c.action_time}).`);
+          levelError(`время таймера не может быть отрицательным (${c.action_time}).`, ci);
         } else if (timerTimes.has(c.action_time)) {
-          errors.push(`${cl}: два таймера на одно время (${c.action_time}).`);
+          levelError(`два таймера на одно время (${c.action_time}).`, ci);
         } else {
           timerTimes.add(c.action_time);
         }
       }
       if (c.effects) {
         if (effectIds.has(c.effects.id)) {
-          errors.push(`${cl}: идентификатор эффекта повторяется в уровне.`);
+          levelError(`идентификатор эффекта повторяется в уровне.`, ci);
         }
         effectIds.add(c.effects.id);
         if (c.effects.next_level && !c.effects.level_up) {
-          errors.push(`${cl}: переход на другой уровень требует включённого «победа/переход».`);
+          levelError(`переход на другой уровень требует включённого «победа/переход».`, ci);
         }
         if (c.effects.next_level && !levelIds.includes(c.effects.next_level)) {
-          errors.push(`${cl}: уровень перехода «${c.effects.next_level}» не существует.`);
+          levelError(`уровень перехода «${c.effects.next_level}» не существует.`, ci);
         }
         collectGuids(c.effects.hints, usedGuids);
       }
@@ -593,12 +615,12 @@ export function validateScenario(scenario: ScenarioPayload): string[] {
       if (typeof winTime === "number") {
         times.forEach(t => {
           if (t >= winTime) {
-            errors.push(`${label}: время подсказки ${t} должно быть строго меньше времени победного таймера (${winTime}).`);
+            levelError(`время подсказки ${t} должно быть строго меньше времени победного таймера (${winTime}).`);
           }
         });
         timerTimes.forEach(t => {
           if (t > winTime) {
-            errors.push(`${label}: таймер на время ${t} превышает время победного таймера (${winTime}).`);
+            levelError(`таймер на время ${t} превышает время победного таймера (${winTime}).`);
           }
         });
       }
@@ -607,9 +629,39 @@ export function validateScenario(scenario: ScenarioPayload): string[] {
 
   usedGuids.forEach(guid => {
     if (!knownFileGuids.has(guid)) {
-      errors.push(`Файл ${guid} используется в подсказке, но отсутствует в списке файлов. Загрузите его заново.`);
+      errors.push(sectionError("files", `Файл ${guid} используется в подсказке, но отсутствует в списке файлов. Загрузите его заново.`));
     }
   });
 
   return errors;
+}
+
+/** Each condition as the level form calls it, numbered among its own kind:
+ *  the form shows them in groups, so a position in the list means nothing. */
+function nameConditions(conditions: ConditionPayload[]): string[] {
+  let keys = 0;
+  let timers = 0;
+  return conditions.map(c => {
+    if (c.type === ScenarioConditionType.winKey) {
+      return "ключ уровня";
+    }
+    if (isWinningTimer(c)) {
+      return "автозавершение";
+    }
+    if (c.type === ScenarioConditionType.effectsKey) {
+      return `ключ с эффектами ${++keys}`;
+    }
+    if (c.type === ScenarioConditionType.effectsTimer) {
+      return `таймер с эффектами ${++timers}`;
+    }
+    return "условие";
+  });
+}
+
+function sectionError(section: ScenarioErrorSection, text: string): ScenarioError {
+  return {section, detail: text, text};
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

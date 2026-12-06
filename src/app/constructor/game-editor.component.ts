@@ -1,5 +1,6 @@
 import {Component, ErrorHandler, HostListener, OnDestroy, OnInit} from "@angular/core";
 import {FormsModule} from "@angular/forms";
+import {Location, NgTemplateOutlet} from "@angular/common";
 import {ActivatedRoute, ParamMap, RouterLink} from "@angular/router";
 import {Subscription, finalize} from "rxjs";
 import {CdkDragDrop, DragDropModule, moveItemInArray} from "@angular/cdk/drag-drop";
@@ -36,6 +37,7 @@ import {
   nextLevelId,
   parseKeys,
   SCENARIO_MODEL_VERSION,
+  ScenarioError,
   ScenarioPayload,
   STATUS_LABELS,
   TimeHintPayload,
@@ -72,6 +74,7 @@ import {HttpAdapter} from "../http/http.adapter";
 import {readApiError} from "../http/api-error";
 import {MatIcon} from "@angular/material/icon";
 import {AppIcon, CONTENT_TYPE_ICON} from "../ui/icons";
+import {TabBarComponent, TabBarItem} from "../ui/tab-bar.component";
 
 interface EditorCondition {
   keysText: string;            // EFFECTS_KEY
@@ -100,6 +103,23 @@ interface EditorLevel {
   time_hints: EditorTimeHint[];
 }
 
+/** The editor's sections, one shown at a time (issue #171): the page held all
+ *  of them in one scroll, and an author lost track of where they were. */
+export type EditorTab = "levels" | "files" | "yaml" | "settings";
+
+const EDITOR_TABS: TabBarItem<EditorTab>[] = [
+  {id: "settings", label: "Настройки"},
+  {id: "levels", label: "Уровни"},
+  {id: "files", label: "Файлы"},
+  {id: "yaml", label: "YAML"},
+];
+
+const DEFAULT_TAB: EditorTab = "settings";
+
+function isEditorTab(value: string | null): value is EditorTab {
+  return EDITOR_TABS.some(tab => tab.id === value);
+}
+
 type FilePreviewKind = "image" | "video" | "video_note" | "audio" | "none";
 
 type DraftNotice =
@@ -125,9 +145,12 @@ type DraftNotice =
     ScenarioGraphPartComponent,
     GameScenarioPartComponent,
     MatIcon,
+    NgTemplateOutlet,
+    TabBarComponent,
   ],
   templateUrl: "./game-editor.component.html",
-  styleUrl: "./game-editor.component.scss",
+  // one sheet per tab where a tab has much of its own
+  styleUrls: ["./game-editor.component.scss", "./game-editor-files.scss"],
 })
 export class GameEditorComponent implements OnInit, OnDestroy {
   protected readonly AppIcon = AppIcon;
@@ -184,7 +207,13 @@ export class GameEditorComponent implements OnInit, OnDestroy {
   private importedFiles: FilePayload[] = [];
 
   startAtLocal = "";
-  validationErrors: string[] = [];
+  /** What the last check of the scenario found. Once it found something, it is
+   *  rechecked on every interaction, so a fixed error goes away as it is fixed. */
+  validationErrors: ScenarioError[] = [];
+  /** {@link validationErrors} by the level they are about, by level position. */
+  private levelErrors: ScenarioError[][] = [];
+
+  activeTab: EditorTab = DEFAULT_TAB;
 
   /** The scenario last confirmed by the server. Kept separately from the
    * editor objects so changing them immediately makes an unload warning work. */
@@ -219,11 +248,16 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     private uploadPrompt: UploadPromptService,
     private localDrafts: LocalDraftStore,
     private errorHandler: ErrorHandler,
+    private location: Location,
   ) {
   }
 
   ngOnInit(): void {
     this.adminMode = this.route.snapshot.data["admin"] === true;
+    const tab = this.route.snapshot.queryParamMap.get("tab");
+    if (isEditorTab(tab)) {
+      this.activeTab = tab;
+    }
     this.routeSubscription = this.route.paramMap.subscribe((params: ParamMap) => {
       const id = Number(params.get("id"));
       if (Number.isNaN(id)) {
@@ -276,6 +310,74 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     this.scheduleDiff();
   }
 
+  /** Switch the section shown, and keep it in the address so a reload or a
+   *  shared link opens the same one. The address is replaced, not pushed:
+   *  the router (and its leave guard) is not involved in switching a tab. */
+  selectTab(tab: EditorTab): void {
+    this.activeTab = tab;
+    const params = new URLSearchParams(this.location.path(false).split("?")[1] ?? "");
+    if (tab === DEFAULT_TAB) {
+      params.delete("tab");
+    } else {
+      params.set("tab", tab);
+    }
+    const path = this.location.path(false).split("?")[0];
+    this.location.replaceState(path, params.toString());
+  }
+
+  /** The tabs with how many things on each need attention. */
+  get tabItems(): TabBarItem<EditorTab>[] {
+    return EDITOR_TABS.map(tab => ({...tab, alerts: this.tabAlerts(tab.id)}));
+  }
+
+  onTabSelected(tab: string): void {
+    if (isEditorTab(tab)) {
+      this.selectTab(tab);
+    }
+  }
+
+  /** How many things on a tab need attention, for a badge on the tab. */
+  tabAlerts(tab: EditorTab): number {
+    const errors = this.validationErrors.filter(e => e.section === tab).length;
+    return tab === "files" ? errors + this.missingFiles.length : errors;
+  }
+
+  /** Errors about the level at this position. */
+  errorsOfLevel(index: number): ScenarioError[] {
+    return this.levelErrors[index] ?? [];
+  }
+
+  /** Show where an error can be fixed: its tab, and its level opened. */
+  goToError(error: ScenarioError): void {
+    this.selectTab(error.section);
+    const index = error.levelIndex;
+    if (index === undefined) {
+      // the tab's own content starts right under the tab bar
+      setTimeout(() => document.querySelector("app-tab-bar.editor-tabs")
+        ?.scrollIntoView({behavior: "smooth", block: "start"}));
+      return;
+    }
+    const level = this.levels[index];
+    if (level) {
+      level.expanded = true;
+    }
+    // after change detection has shown the tab and opened the card
+    setTimeout(() => {
+      document.querySelector(`[data-level-index="${index}"]`)
+        ?.scrollIntoView({behavior: "smooth", block: "start"});
+    });
+  }
+
+  private setValidationErrors(errors: ScenarioError[]): void {
+    this.validationErrors = errors;
+    this.levelErrors = [];
+    for (const error of errors) {
+      if (error.levelIndex !== undefined) {
+        (this.levelErrors[error.levelIndex] ??= []).push(error);
+      }
+    }
+  }
+
   levelDiff(index: number): LevelDiff | undefined {
     return this.showChanges ? this.scenarioDiff?.levels[index] : undefined;
   }
@@ -322,6 +424,9 @@ export class GameEditorComponent implements OnInit, OnDestroy {
 
   private refreshDiff(): void {
     clearTimeout(this.diffTimer);
+    if (this.validationErrors.length > 0) {
+      this.setValidationErrors(validateScenario(this.buildScenario()));
+    }
     if (!this.savedScenario) {
       this.scenarioDiff = null;
       return;
@@ -1362,15 +1467,18 @@ export class GameEditorComponent implements OnInit, OnDestroy {
       this.files = this.mergeFiles(this.files, payload.files);
     }
     this.levelRenames = readLevelRenames(payload.__changes__, this.savedLevelIds);
-    this.validationErrors = [];
+    this.setValidationErrors([]);
     this.refreshDiff();
   }
 
   save() {
     const scenario = this.buildScenario();
-    this.validationErrors = validateScenario(scenario);
+    this.setValidationErrors(validateScenario(scenario));
     if (this.validationErrors.length > 0) {
       this.snackbar.error("Исправьте ошибки перед сохранением");
+      // stay on this tab if there is something to fix here
+      const here = this.validationErrors.find(e => e.section === this.activeTab);
+      this.goToError(here ?? this.validationErrors[0]);
       return;
     }
     if (this.isDraftStale
@@ -1551,7 +1659,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     this.hasPendingYamlChanges = false;
     // The document may say things the engine will not take; show that now
     // rather than at the first attempt to save.
-    this.validationErrors = validateScenario(this.buildScenario());
+    this.setValidationErrors(validateScenario(this.buildScenario()));
     this.draftAutosave?.touch();
     this.refreshDiff();
 
