@@ -20,6 +20,7 @@ import {MatIcon} from "@angular/material/icon";
 import {AppIcon} from "../ui/icons";
 import {memberEmoji} from "../ui/role-emoji";
 import {InfoNoticeComponent} from "../ui/info-notice.component";
+import {PlayerConfirmModalComponent} from "../ui/player-confirm-modal.component";
 
 export interface PermissionLabel {
   key: keyof TeamMemberPermissions;
@@ -29,7 +30,7 @@ export interface PermissionLabel {
 @Component({
   selector: 'app-captain-bridge',
   standalone: true,
-  imports: [FormsModule, MatIcon, RouterLink, InfoNoticeComponent],
+  imports: [FormsModule, MatIcon, RouterLink, InfoNoticeComponent, PlayerConfirmModalComponent],
   templateUrl: './captain-bridge.component.html',
   styleUrl: './captain-bridge.component.scss',
 })
@@ -496,16 +497,21 @@ export class CaptainBridgeComponent implements OnInit, OnDestroy {
       });
   }
 
+  /** Open the confirmation modal with the player's card. */
   selectPlayer(player: PlayerSearchResult): void {
     this.selectedPlayer = player;
-    this.searchQuery = player.name_mention;
     this.searchResults = [];
   }
 
-  clearSelectedPlayer(): void {
+  /** Close the modal, keeping the query so another result can be picked. */
+  closeSelectedPlayer(): void {
     this.selectedPlayer = null;
-    this.searchQuery = '';
-    this.searchResults = [];
+  }
+
+  /** Whether the selected player already plays in this team. */
+  get selectedIsMember(): boolean {
+    const id = this.selectedPlayer?.id;
+    return id != null && this.members.some(m => m.id === id);
   }
 
   addPlayer(): void {

@@ -1,0 +1,50 @@
+<div class="pcm-overlay" (click)="cancelled.emit()">
+  <div class="pcm-dialog" (click)="$event.stopPropagation()"
+       role="dialog" aria-modal="true" aria-labelledby="pcm-title">
+    <div class="pcm-head">
+      <h2 id="pcm-title" class="pcm-title">{{ player.name_mention }}</h2>
+      @if (player.can_be_author) {
+        <p class="author-note">Может создавать команды и писать игры</p>
+      }
+    </div>
+
+    @if (isLoading) {
+      <div class="loading-state" aria-live="polite">
+        <span class="loading-spinner"></span>
+        Загрузка карточки игрока...
+      </div>
+    } @else {
+      <dl class="player-facts">
+        @if (tgLabel; as tg) {
+          <dt>Telegram</dt>
+          <dd>{{ tg }}</dd>
+        }
+        <dt>Команда</dt>
+        <dd>
+          @if (profile?.player_in_team; as pit) {
+            {{ memberEmoji(pit.emoji, pit.role) }} {{ pit.team.name }}
+          } @else {
+            без команды
+          }
+        </dd>
+        @if (stat; as s) {
+          <dt>Сыграно игр</dt>
+          <dd>{{ s.played_games.length }}</dd>
+        }
+      </dl>
+      <a class="profile-link" [routerLink]="link">Открыть профиль</a>
+    }
+
+    <ng-content/>
+
+    @if (blockedReason) {
+      <p class="blocked-note">{{ blockedReason }}</p>
+    }
+
+    <div class="pcm-actions">
+      <button type="button" class="pcm-button" (click)="cancelled.emit()">Отмена</button>
+      <button type="button" class="pcm-button primary" [disabled]="busy || blockedReason !== null"
+              (click)="confirmed.emit()">{{ confirmLabel }}</button>
+    </div>
+  </div>
+</div>

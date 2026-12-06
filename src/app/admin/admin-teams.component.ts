@@ -9,6 +9,7 @@ import {TeamDetails, TeamMember} from '../team/team.models';
 import {AdminPlayerListItem} from './admin.models';
 import {SnackbarService} from '../snackbar/snackbar.service';
 import {memberEmoji} from '../ui/role-emoji';
+import {PlayerConfirmModalComponent} from '../ui/player-confirm-modal.component';
 
 /**
  * Team membership as the engine's admin sees it: appoint a captain, add and
@@ -19,7 +20,7 @@ import {memberEmoji} from '../ui/role-emoji';
 @Component({
   selector: 'app-admin-teams',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, PlayerConfirmModalComponent],
   templateUrl: './admin-teams.component.html',
   styleUrl: './admin-teams.component.scss',
 })
@@ -175,10 +176,21 @@ export class AdminTeamsComponent implements OnInit, OnDestroy {
     this.playerSearchTimer = setTimeout(() => this.searchPlayers(query), 350);
   }
 
+  /** Open the confirmation modal with the player's card. */
   selectPlayer(player: AdminPlayerListItem): void {
     this.selectedPlayer = player;
-    this.playerQuery = player.name_mention;
     this.playerResults = [];
+  }
+
+  /** Close the modal, keeping the query so another result can be picked. */
+  closeSelectedPlayer(): void {
+    this.selectedPlayer = null;
+  }
+
+  /** Whether the selected player already plays in this team. */
+  get selectedIsMember(): boolean {
+    const id = this.selectedPlayer?.id;
+    return id != null && this.members.some(m => m.id === id);
   }
 
   addPlayer(): void {
