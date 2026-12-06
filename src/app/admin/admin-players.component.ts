@@ -19,8 +19,8 @@ export class AdminPlayersComponent implements OnInit, OnDestroy {
   isLoading = false;
   loadFailed = false;
 
-  username = '';
-  name = '';
+  /** One box for both the player's username and their telegram name/username. */
+  query = '';
   active = true;
   archive = false;
   onlyAuthors = false;
@@ -58,9 +58,11 @@ export class AdminPlayersComponent implements OnInit, OnDestroy {
   load(): void {
     this.isLoading = true;
     this.loadFailed = false;
+    const query = this.query.trim() || undefined;
+    // The server ORs both filters and ranks username matches first.
     this.adminService.listPlayers({
-      username: this.username.trim() || undefined,
-      name: this.name.trim() || undefined,
+      username: query,
+      name: query,
       active: this.active,
       archive: this.archive,
       can_be_author: this.onlyAuthors ? true : undefined,
