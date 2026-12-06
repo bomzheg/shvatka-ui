@@ -467,6 +467,9 @@ input.time-input {
 .actions-bar {
   position: sticky;
   bottom: 0;
+  // Above an open level's pinned caption (z-index 2), which otherwise slides
+  // over the button near the bottom of a short screen; below the pickers.
+  z-index: 3;
   display: flex;
   justify-content: flex-end;
   align-items: center;
