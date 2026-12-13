@@ -258,6 +258,7 @@ export class GameLogPartComponent {
       case KeyType.wrong:
         return this.showWrongKeys;
       case KeyType.effects:
+      case KeyType.game_bonus:
         return this.showEffectsKeys;
       default:
         return this.showCorrectKeys;
@@ -602,7 +603,9 @@ export class GameLogPartComponent {
       .map(bonus => {
         const minutes = BonusEvent.minutes(bonus);
         const what = minutes > 0 ? 'бонус' : 'штраф';
-        const where = bonus.key ? `ключ ${bonus.key}` : this.bonusSourceLabel(bonus.source);
+        const where = bonus.key
+          ? `${this.bonusSourceLabel(bonus.source)} ${bonus.key}`
+          : this.bonusSourceLabel(bonus.source);
         return `${this.toLocalHms(bonus.at)} ${what} ${Math.abs(minutes)} мин. (${where})`;
       })
       .join('\n');
@@ -676,6 +679,8 @@ export class GameLogPartComponent {
     switch (source) {
       case BonusSource.key:
         return 'ключ';
+      case BonusSource.game_key:
+        return 'ключ игры';
       case BonusSource.timer:
         return 'таймер';
       default:
@@ -744,6 +749,7 @@ export class GameLogPartComponent {
       case KeyType.wrong:
         return AppIcon.cancel;
       case KeyType.bonus:
+      case KeyType.game_bonus:
         return AppIcon.bonus;
       case KeyType.effects:
         return AppIcon.effects;
@@ -763,6 +769,7 @@ export class GameLogPartComponent {
       case KeyType.simple:
       case KeyType.bonus:
       case KeyType.effects:
+      case KeyType.game_bonus:
         return "key-type-correct";
       default:
         return "";

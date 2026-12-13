@@ -282,7 +282,9 @@ export enum KeyType {
   wrong = "wrong",
   simple = "simple",
   bonus = "bonus",
-  effects = "effects"
+  effects = "effects",
+  /** A bonus key of the whole game (SHEP-0020), not of the level it was typed on. */
+  game_bonus = "game_bonus",
 }
 
 export class KeyTime {
@@ -316,6 +318,8 @@ export class LevelTime {
 /** What brought the team a bonus or a penalty. */
 export enum BonusSource {
   key = "key",
+  /** A bonus key of the whole game (SHEP-0020): its bonus has no level, only the total. */
+  game_key = "game_key",
   timer = "timer",
   unknown = "unknown",
 }

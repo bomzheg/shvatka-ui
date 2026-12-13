@@ -8,10 +8,13 @@ import {
   BonusSource,
   FullGame,
   GameStat,
+  KeyTime,
+  KeyType,
   LevelTime,
   Player,
   Team,
 } from "../domain/game.models";
+import {AppIcon} from "../ui/icons";
 
 const AUTHOR = new Player('author', 1, true);
 const START = '2024-01-01T12:00:00Z';
@@ -250,6 +253,32 @@ describe('GameLogPartComponent bonuses', () => {
     component.setTimeMode('adjusted');
     // 30 minutes of game in total, minus 12 minutes of bonuses
     expect(component.totalCell(row, 'dur')).toBe('00:18:00');
+  });
+
+  it('counts a bonus of a game key towards the total only, named as the game\'s', () => {
+    const gameKey = new BonusEvent(
+      at(25).toISOString(),
+      {id: 'e2', bonus_minutes: 3},
+      BonusSource.game_key,
+      'SHGAME',
+      null,
+      null,
+    );
+    const component = componentWith([bonus(5, 0), gameKey]);
+    const row = component.pivotData[0];
+    expect(row.bonusMs.get(1)).toBeUndefined();
+    expect(row.totalBonusMs).toBe(8 * 60_000);
+    expect(component.cellTitle([gameKey])).toContain('ключ игры SHGAME');
+    expect(component.cellTitle([bonus(5, 0)])).toContain('(ключ SHBONUS)');
+  });
+
+  it('shows a game key in the key log as a correct bonus key', () => {
+    const component = makeComponent();
+    const key = new KeyTime(
+      'SHGAME', KeyType.game_bonus, false, at(25).toISOString(), 1, AUTHOR, gryffindor,
+    );
+    expect(component.keyTypeIcon(key)).toBe(AppIcon.bonus);
+    expect(component.keyTypeClass(key)).toBe('key-type-correct');
   });
 
   it('shows the total column only outside raw mode', () => {
