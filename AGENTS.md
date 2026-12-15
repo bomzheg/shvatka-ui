@@ -125,7 +125,7 @@ components are dumb/presentational pieces composed by larger feature components.
   one-column YAML diff (`line-diff.ts`) on demand. A new field of the level
   form needs a flag in `LevelDiff` to be highlighted.
 - **The editor shows one section at a time** (issue #171): tabs «Настройки»
-  (the default), «Уровни», «Файлы», «YAML», the open one kept in `?tab=` with
+  (the default), «Уровни», «Ключи игры», «Файлы», «YAML», the open one kept in `?tab=` with
   `Location.replaceState` (no router navigation, so no leave guard). Panels are
   `[hidden]`, never removed, so forms keep their state. The draft notices, the
   validation errors and the save bar stay outside the tabs. The tab row is the shared
@@ -137,6 +137,17 @@ components are dumb/presentational pieces composed by larger feature components.
   its own errors, the list under the tabs leads to each one, and once something
   was found the scenario is rechecked on every interaction. A new rule picks a
   section, and a rule about a level goes through `levelError`.
+- **The game keys travel in the scenario document** (engine SHEP-0020), under
+  `game_wide.conditions`: EFFECTS_KEY conditions of the whole game, edited on
+  the «Ключи игры» tab with the level's effects editor (`[allowLevelUp]="false"`).
+  They are read once with the game (`GET /games/my/{id}/game_wide`, or
+  `/admin/games/{id}/game_wide`) and then saved, drafted and exported with the
+  rest of the scenario. A document or draft without `game_wide` keeps the
+  editor's game keys, as the server keeps its own.
+- **A refused scenario lists every broken rule.** The backend answers
+  `ScenarioErrors` with them in `properties.errors`; read them with
+  `readScenarioErrors` (`http/api-error.ts`) and show each one, never only the
+  joined message.
 - **A level is renamed through its modal, never by editing the id in place**
   (engine SHEP-0017 phase 3). The scenario names levels and nothing else, so
   the editor records each rename of a saved level in `__changes__.level_rename`

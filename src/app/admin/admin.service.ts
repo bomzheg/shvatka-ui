@@ -4,7 +4,7 @@ import {HttpAdapter} from '../http/http.adapter';
 import {Items, TeamDetails, TeamMember} from '../team/team.models';
 import {Game, Page} from '../games/games.service';
 import {FullGame} from '../domain/game.models';
-import {ScenarioPayload, UploadedFile, UploadOptions, uploadOptionsQuery} from '../constructor/constructor.models';
+import {GameWidePayload, ScenarioPayload, UploadedFile, UploadOptions, uploadOptionsQuery} from '../constructor/constructor.models';
 import {
   AdminEmail,
   AdminGame,
@@ -202,6 +202,10 @@ export class AdminService {
   /** Full game (with levels/scenario) — completed games are readable here. */
   getGame(id: number): Observable<FullGame> {
     return this.http.get<FullGame>(`/games/${id}`);
+  }
+
+  getGameWide(id: number): Observable<GameWidePayload> {
+    return this.http.get<GameWidePayload>(`/admin/games/${id}/game_wide`);
   }
 
   /**

@@ -273,12 +273,21 @@ export interface FilePayload {
   sha256?: string;
 }
 
+/** What belongs to the whole game rather than to one level (engine SHEP-0020):
+ *  its bonus keys, EFFECTS_KEY conditions that never move a team. */
+export interface GameWidePayload {
+  conditions: ConditionPayload[];
+}
+
 /** Body of `PUT /games/my/{id}/scenario`. */
 export interface ScenarioPayload {
   name: string;
   __model_version__: number;
   levels: LevelPayload[];
   files: FilePayload[];
+  /** The game keys. A document without it keeps the game's saved ones, on the
+   *  server and in the editor alike. */
+  game_wide?: GameWidePayload;
   /** What the document alone can't say: level renames (`level-rename.ts`).
    *  Kept in the draft and sent with a save; never part of a YAML export. */
   __changes__?: ScenarioChanges;
@@ -477,12 +486,14 @@ function collectGuids(hints: HintPayload[] | undefined, sink: Set<string>) {
 }
 
 /** Where in the editor a validation error can be fixed. */
-export type ScenarioErrorSection = "settings" | "levels" | "files";
+export type ScenarioErrorSection = "settings" | "levels" | "gameKeys" | "files";
 
 export interface ScenarioError {
   section: ScenarioErrorSection;
   /** Position of the level the error is about, when it is about one. */
   levelIndex?: number;
+  /** Position of the game key the error is about, when it is about one. */
+  gameKeyIndex?: number;
   /** The error without the level it is about, for showing inside that level. */
   detail: string;
   /** The error with its level spelled out, for a list of the whole scenario. */
@@ -627,6 +638,8 @@ export function validateScenario(scenario: ScenarioPayload): ScenarioError[] {
     }
   });
 
+  validateGameKeys(scenario, errors, usedGuids);
+
   usedGuids.forEach(guid => {
     if (!knownFileGuids.has(guid)) {
       errors.push(sectionError("files", `Файл ${guid} используется в подсказке, но отсутствует в списке файлов. Загрузите его заново.`));
@@ -634,6 +647,73 @@ export function validateScenario(scenario: ScenarioPayload): ScenarioError[] {
   });
 
   return errors;
+}
+
+/** The game keys: well formed, and none of their keys or effects ids in a level,
+ *  where the level's own key would always win and the game key would never work. */
+function validateGameKeys(scenario: ScenarioPayload, errors: ScenarioError[], usedGuids: Set<string>) {
+  const levelKeys = new Map<string, string>();
+  const levelEffectIds = new Map<string, string>();
+  scenario.levels.forEach((level, index) => {
+    const label = `уровне ${index + 1}${level.id ? ` (${level.id})` : ""}`;
+    for (const c of level.conditions) {
+      (c.keys ?? []).forEach(k => {
+        if (!levelKeys.has(k)) {
+          levelKeys.set(k, label);
+        }
+      });
+      if (c.effects && !levelEffectIds.has(c.effects.id)) {
+        levelEffectIds.set(c.effects.id, label);
+      }
+    }
+  });
+
+  const keySeen = new Set<string>();
+  const effectIds = new Set<string>();
+  (scenario.game_wide?.conditions ?? []).forEach((c, index) => {
+    const label = `Ключ игры ${index + 1}`;
+    const gameKeyError = (message: string) => errors.push({
+      section: "gameKeys",
+      gameKeyIndex: index,
+      detail: capitalize(message),
+      text: `${label}: ${message}`,
+    });
+
+    if (c.type !== ScenarioConditionType.effectsKey) {
+      gameKeyError(`ключом игры может быть только ключ с эффектами.`);
+    }
+    const keys = c.keys ?? [];
+    if (keys.length === 0) {
+      gameKeyError(`список ключей пуст.`);
+    }
+    keys.forEach(k => {
+      if (!isValidKey(k)) {
+        gameKeyError(`ключ «${k}» имеет неверный формат.`);
+      }
+      if (keySeen.has(k)) {
+        gameKeyError(`ключ «${k}» повторяется в ключах игры.`);
+      }
+      keySeen.add(k);
+      const level = levelKeys.get(k);
+      if (level) {
+        gameKeyError(`ключ «${k}» уже есть в ${level}.`);
+      }
+    });
+    if (c.effects) {
+      if (effectIds.has(c.effects.id)) {
+        gameKeyError(`идентификатор эффекта повторяется в ключах игры.`);
+      }
+      effectIds.add(c.effects.id);
+      const level = levelEffectIds.get(c.effects.id);
+      if (level) {
+        gameKeyError(`идентификатор эффекта уже есть в ${level}.`);
+      }
+      if (c.effects.level_up || c.effects.next_level) {
+        gameKeyError(`ключ игры не завершает уровень и никуда не переводит.`);
+      }
+      collectGuids(c.effects.hints, usedGuids);
+    }
+  });
 }
 
 /** Each condition as the level form calls it, numbered among its own kind:

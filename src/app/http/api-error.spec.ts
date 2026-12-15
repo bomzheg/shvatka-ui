@@ -1,6 +1,6 @@
 import {HttpErrorResponse} from '@angular/common/http';
 
-import {isSafeDocUrl, readApiError, readDocUrl} from './api-error';
+import {isSafeDocUrl, readApiError, readDocUrl, readScenarioErrors} from './api-error';
 
 const DOC_URL = 'https://docs.example.org/shvatka/3.7.0/player/play.html#keys';
 
@@ -23,6 +23,27 @@ describe('api-error', () => {
       docUrl: DOC_URL,
       properties: {},
     });
+  });
+
+  it('lists every rule a refused scenario broke, in the author\'s words', () => {
+    const error = readApiError(response({
+      type: 'ScenarioErrors',
+      text: 'a; b',
+      properties: {errors: [
+        {type: 'GameError', text: 'level x routes nowhere', description: 'Уровень x ведёт на уровень y, которого нет в игре'},
+        {type: 'GameConditionsError', text: 'only text', description: null},
+        'garbage',
+      ]},
+    }));
+    expect(readScenarioErrors(error!)).toEqual([
+      'Уровень x ведёт на уровень y, которого нет в игре',
+      'only text',
+    ]);
+  });
+
+  it('lists nothing for any other error', () => {
+    const error = readApiError(response({type: 'InvalidKey', properties: {errors: [{text: 'x'}]}}));
+    expect(readScenarioErrors(error!)).toEqual([]);
   });
 
   it('reads the properties an error carries', () => {

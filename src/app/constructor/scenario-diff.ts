@@ -23,6 +23,8 @@ export interface LevelDiff {
 
 export interface ScenarioDiff {
   name: boolean;
+  /** The game keys differ from the saved ones. */
+  gameKeys: boolean;
   /** Aligned with the editor's levels, by index. */
   levels: LevelDiff[];
   deletedLevelIds: string[];
@@ -73,12 +75,15 @@ export function diffScenario(saved: ScenarioPayload, current: ScenarioPayload): 
   const continued = new Set(matchedIds);
   const deletedLevelIds = saved.levels.map(l => l.id).filter(id => !continued.has(id));
   const name = saved.name !== current.name;
+  const gameKeys = JSON.stringify(saved.game_wide?.conditions ?? [])
+    !== JSON.stringify(current.game_wide?.conditions ?? []);
 
   return {
     name,
+    gameKeys,
     levels,
     deletedLevelIds,
-    hasChanges: name || deletedLevelIds.length > 0 || levels.some(l => l.changed),
+    hasChanges: name || gameKeys || deletedLevelIds.length > 0 || levels.some(l => l.changed),
   };
 }
 

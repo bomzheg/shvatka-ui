@@ -3,7 +3,7 @@ import {HttpErrorResponse} from "@angular/common/http";
 import {AuthService} from "../auth/auth.service";
 import {SnackbarService} from "../snackbar/snackbar.service";
 import {DebugLogService} from "../debug/debug-log.service";
-import {readApiError} from "./api-error";
+import {readApiError, readScenarioErrors} from "./api-error";
 
 @Injectable({
   providedIn: 'root'
@@ -27,6 +27,7 @@ export class GlobalErrorHandler implements ErrorHandler {
     GameWouldBeRewritten: "Импорт перезапишет существующую игру",
     FilesCantBeSentToTg: "Telegram не принял файлы игры",
     ScenarioNotCorrect: "Сценарий некорректен",
+    ScenarioErrors: "Сценарий не может быть загружен",
   };
   constructor(
     private snackbar: SnackbarService,
@@ -55,7 +56,12 @@ export class GlobalErrorHandler implements ErrorHandler {
         if (backendError) {
           const type = backendError.type || "UnknownError";
           const typeText = this.knownErrorTranslations[type] ?? type;
-          const parts = [typeText, backendError.text, backendError.description]
+          // a refused scenario lists every broken rule; its text is only for the logs
+          const scenarioErrors = readScenarioErrors(backendError);
+          const details = scenarioErrors.length > 0
+            ? [scenarioErrors.join("; ")]
+            : [backendError.text, backendError.description];
+          const parts = [typeText, ...details]
             .filter(v => v.length > 0)
             .join(": ");
           const message = `[${error.status}] ${parts || "Ошибка запроса"}`;
