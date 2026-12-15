@@ -203,7 +203,6 @@ export class AdminService {
   getGame(id: number): Observable<FullGame> {
     return this.http.get<FullGame>(`/games/${id}`);
   }
-
   /**
    * Replace the whole scenario of a completed game. With `authorId`, the game
    * is reassigned to that player before the scenario is saved (the target does

@@ -31,6 +31,20 @@ describe("diffScenario", () => {
     expect(diff.levels.map(l => l.changed)).toEqual([false, false]);
   });
 
+  it("tells a change of the game keys", () => {
+    const saved = scenario([level("a")]);
+    const current: ScenarioPayload = {
+      ...scenario([level("a")]),
+      game_wide: {conditions: [{type: "EFFECTS_KEY" as any, keys: ["SHGAME"]}]},
+    };
+
+    const diff = diffScenario(saved, current);
+
+    expect(diff.gameKeys).toBeTrue();
+    expect(diff.hasChanges).toBeTrue();
+    expect(diffScenario(saved, {...saved, game_wide: {conditions: []}}).hasChanges).toBeFalse();
+  });
+
   it("marks the fields and blocks that changed", () => {
     const saved = scenario([level("a", {keys: ["SH1"], finish: 60, bonusKeys: ["SHB1", "SHB2"], hints: ["one", "two"]})]);
     const current = scenario([level("a", {keys: ["SH2"], finish: 60, bonusKeys: ["SHB1", "SHB3"], hints: ["one", "TWO"]})]);

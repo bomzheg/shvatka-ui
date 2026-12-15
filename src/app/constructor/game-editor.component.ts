@@ -71,7 +71,7 @@ import {SnackbarService} from "../snackbar/snackbar.service";
 import {AdminService} from "../admin/admin.service";
 import {AdminPlayerListItem} from "../admin/admin.models";
 import {HttpAdapter} from "../http/http.adapter";
-import {readApiError} from "../http/api-error";
+import {readApiError, readScenarioErrors} from "../http/api-error";
 import {MatIcon} from "@angular/material/icon";
 import {AppIcon, CONTENT_TYPE_ICON} from "../ui/icons";
 import {TabBarComponent, TabBarItem} from "../ui/tab-bar.component";
@@ -105,11 +105,12 @@ interface EditorLevel {
 
 /** The editor's sections, one shown at a time (issue #171): the page held all
  *  of them in one scroll, and an author lost track of where they were. */
-export type EditorTab = "levels" | "files" | "yaml" | "settings";
+export type EditorTab = "levels" | "gameKeys" | "files" | "yaml" | "settings";
 
 const EDITOR_TABS: TabBarItem<EditorTab>[] = [
   {id: "settings", label: "Настройки"},
   {id: "levels", label: "Уровни"},
+  {id: "gameKeys", label: "Ключи игры"},
   {id: "files", label: "Файлы"},
   {id: "yaml", label: "YAML"},
 ];
@@ -181,6 +182,9 @@ export class GameEditorComponent implements OnInit, OnDestroy {
   savedName = "";
   isRenamingGame = false;
   levels: EditorLevel[] = [];
+  /** Bonus keys of the whole game (engine SHEP-0020): EFFECTS_KEY conditions that
+   *  never end a level, saved with the scenario under `game_wide`. */
+  gameKeys: EditorCondition[] = [];
   files: UploadedFile[] = [];
   /** Level names of the game as the server has it, for telling a rename from a new level. */
   private savedLevelIds = new Set<string>();
@@ -212,6 +216,10 @@ export class GameEditorComponent implements OnInit, OnDestroy {
   validationErrors: ScenarioError[] = [];
   /** {@link validationErrors} by the level they are about, by level position. */
   private levelErrors: ScenarioError[][] = [];
+  /** {@link validationErrors} by the game key they are about, by its position. */
+  private gameKeyErrors: ScenarioError[][] = [];
+  /** Every rule the server found broken in the last save (`ScenarioErrors`). */
+  serverErrors: string[] = [];
 
   activeTab: EditorTab = DEFAULT_TAB;
 
@@ -347,9 +355,19 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     return this.levelErrors[index] ?? [];
   }
 
+  /** Errors about the game key at this position. */
+  errorsOfGameKey(index: number): ScenarioError[] {
+    return this.gameKeyErrors[index] ?? [];
+  }
+
   /** Show where an error can be fixed: its tab, and its level opened. */
   goToError(error: ScenarioError): void {
     this.selectTab(error.section);
+    if (error.gameKeyIndex !== undefined) {
+      setTimeout(() => document.querySelector(`[data-game-key-index="${error.gameKeyIndex}"]`)
+        ?.scrollIntoView({behavior: "smooth", block: "start"}));
+      return;
+    }
     const index = error.levelIndex;
     if (index === undefined) {
       // the tab's own content starts right under the tab bar
@@ -371,9 +389,13 @@ export class GameEditorComponent implements OnInit, OnDestroy {
   private setValidationErrors(errors: ScenarioError[]): void {
     this.validationErrors = errors;
     this.levelErrors = [];
+    this.gameKeyErrors = [];
     for (const error of errors) {
       if (error.levelIndex !== undefined) {
         (this.levelErrors[error.levelIndex] ??= []).push(error);
+      }
+      if (error.gameKeyIndex !== undefined) {
+        (this.gameKeyErrors[error.gameKeyIndex] ??= []).push(error);
       }
     }
   }
@@ -513,6 +535,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
 
   private applyGame(game: FullGame) {
     this.game = game;
+    this.gameKeys = this.toGameKeys(game.game_wide?.conditions);
     this.name = game.name;
     this.savedName = game.name;
     this.startAtLocal = game.start_at ? this.toLocalInput(game.start_at) : this.defaultStartAtLocal();
@@ -618,6 +641,21 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     }
 
     return editor;
+  }
+
+  /** The editor's view of the game keys, from their conditions as the contract
+   *  spells them. Anything but a key with effects can't be a game key. */
+  private toGameKeys(conditions: unknown): EditorCondition[] {
+    if (!Array.isArray(conditions)) {
+      return [];
+    }
+    return conditions
+      .filter(condition => condition?.type === ScenarioConditionType.effectsKey)
+      .map(condition => ({
+        keysText: (Array.isArray(condition.keys) ? condition.keys : []).join(" "),
+        action_time: null,
+        effects: this.toEffects(condition.effects),
+      }));
   }
 
   private toEffects(raw: any): EffectsPayload {
@@ -978,6 +1016,14 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     level.keyConditions.splice(index, 1);
   }
 
+  addGameKey() {
+    this.gameKeys.push({keysText: "", action_time: null, effects: this.newEffects()});
+  }
+
+  removeGameKey(index: number) {
+    this.gameKeys.splice(index, 1);
+  }
+
   addTimerCondition(level: EditorLevel) {
     level.timerConditions.push({keysText: "", action_time: null, effects: this.newEffects()});
   }
@@ -1214,6 +1260,14 @@ export class GameEditorComponent implements OnInit, OnDestroy {
         mime_type: f.mime_type,
         sha256: f.sha256,
       })),
+      game_wide: {
+        conditions: this.gameKeys.map(c => ({
+          type: ScenarioConditionType.effectsKey,
+          keys: parseKeys(c.keysText),
+          // a game key never moves a team (SHEP-0020)
+          effects: {...this.buildEffects(c.effects), level_up: false, next_level: null},
+        })),
+      },
     };
   }
 
@@ -1466,6 +1520,10 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     if (Array.isArray(payload.files)) {
       this.files = this.mergeFiles(this.files, payload.files);
     }
+    // a draft from before the game keys were edited here has none to say
+    if (payload.game_wide && Array.isArray(payload.game_wide.conditions)) {
+      this.gameKeys = this.toGameKeys(payload.game_wide.conditions);
+    }
     this.levelRenames = readLevelRenames(payload.__changes__, this.savedLevelIds);
     this.setValidationErrors([]);
     this.refreshDiff();
@@ -1488,6 +1546,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     }
 
     this.isSaving = true;
+    this.serverErrors = [];
     // a draft write landing after the save would bring the draft back
     this.draftAutosave?.pause();
     const save = this.adminMode
@@ -1509,6 +1568,15 @@ export class GameEditorComponent implements OnInit, OnDestroy {
         this.isSaving = false;
         this.draftAutosave?.resume();
         const backendError = readApiError(error);
+        this.serverErrors = backendError ? readScenarioErrors(backendError) : [];
+        if (this.serverErrors.length > 0) {
+          // every broken rule is listed next to the save button
+          this.snackbar.errorWithDoc(
+            `Сервер не принял сценарий, ошибок: ${this.serverErrors.length}`,
+            backendError?.docUrl,
+          );
+          return;
+        }
         const reason = backendError?.text || backendError?.description || describeError(error);
         this.snackbar.errorWithDoc(
           `Не удалось сохранить сценарий: ${reason}`,
@@ -1654,6 +1722,10 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     this.levels = scenario.levels.map(
       level => this.toEditorLevelFrom(level.id, level.conditions, level.time_hints),
     );
+    // a document without game keys keeps the game's, as the server does
+    if (scenario.game_wide) {
+      this.gameKeys = this.toGameKeys(scenario.game_wide.conditions);
+    }
     // a document replaces the form, and the renames made in it with it
     this.levelRenames = [];
     this.hasPendingYamlChanges = false;
@@ -1712,6 +1784,9 @@ export class GameEditorComponent implements OnInit, OnDestroy {
       for (const condition of [...level.keyConditions, ...level.timerConditions]) {
         hints.push(...condition.effects.hints);
       }
+    }
+    for (const gameKey of this.gameKeys) {
+      hints.push(...gameKey.effects.hints);
     }
     return hints;
   }

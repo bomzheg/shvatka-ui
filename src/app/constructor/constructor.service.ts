@@ -37,7 +37,6 @@ export class ConstructorService {
   getGame(id: number): Observable<FullGame> {
     return this.http.get<FullGame>(`/games/my/${id}`);
   }
-
   /** Create a new draft. */
   createGame(name: string): Observable<MyGame> {
     return this.http.post<MyGame>("/games/my", {name});

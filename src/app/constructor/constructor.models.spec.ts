@@ -1,5 +1,11 @@
 import {HintType, ScenarioConditionType} from "../domain/game.models";
-import {LevelPayload, nextLevelId, ScenarioPayload, validateScenario} from "./constructor.models";
+import {
+  ConditionPayload,
+  LevelPayload,
+  nextLevelId,
+  ScenarioPayload,
+  validateScenario,
+} from "./constructor.models";
 
 describe("nextLevelId", () => {
   it("numbers the first level lvl_1", () => {
@@ -72,5 +78,65 @@ describe("validateScenario", () => {
       ["settings", undefined],
       ["files", undefined],
     ]);
+  });
+});
+
+describe("validateScenario of game keys", () => {
+  const level: LevelPayload = {
+    id: "a",
+    __model_version__: 1,
+    conditions: [{
+      type: ScenarioConditionType.effectsKey,
+      keys: ["SHLEVEL"],
+      effects: {id: "level-effect", hints: [], bonus_minutes: 1, level_up: true, next_level: null},
+    }],
+    time_hints: [{time: 0, hint: [{type: HintType.text, text: "start"}]}],
+  };
+
+  function gameKey(keys: string[], id = "game-effect"): ConditionPayload {
+    return {
+      type: ScenarioConditionType.effectsKey,
+      keys,
+      effects: {id, hints: [], bonus_minutes: 2, level_up: false, next_level: null},
+    };
+  }
+
+  function withGameKeys(conditions: ConditionPayload[]): ScenarioPayload {
+    return {name: "Game", __model_version__: 1, levels: [level], files: [], game_wide: {conditions}};
+  }
+
+  it("finds nothing in valid game keys", () => {
+    expect(validateScenario(withGameKeys([gameKey(["SHGAME"])]))).toEqual([]);
+  });
+
+  it("refuses a game key that a level has, on the game keys tab", () => {
+    const errors = validateScenario(withGameKeys([gameKey(["SHLEVEL"])]));
+    expect(errors).toEqual([{
+      section: "gameKeys",
+      gameKeyIndex: 0,
+      detail: "Ключ «SHLEVEL» уже есть в уровне 1 (a).",
+      text: "Ключ игры 1: ключ «SHLEVEL» уже есть в уровне 1 (a).",
+    }]);
+  });
+
+  it("refuses an effects id that a level has", () => {
+    const errors = validateScenario(withGameKeys([gameKey(["SHGAME"], "level-effect")]));
+    expect(errors.map(e => e.gameKeyIndex)).toEqual([0]);
+  });
+
+  it("refuses a key repeated among the game keys", () => {
+    const errors = validateScenario(withGameKeys([gameKey(["SHGAME"]), gameKey(["SHGAME"], "other")]));
+    expect(errors.map(e => e.gameKeyIndex)).toEqual([1]);
+  });
+
+  it("refuses a game key that ends the level", () => {
+    const key = gameKey(["SHGAME"]);
+    key.effects!.level_up = true;
+    expect(validateScenario(withGameKeys([key])).length).toBe(1);
+  });
+
+  it("refuses an empty or malformed game key", () => {
+    expect(validateScenario(withGameKeys([gameKey([])])).length).toBe(1);
+    expect(validateScenario(withGameKeys([gameKey(["bad"])])).length).toBe(1);
   });
 });

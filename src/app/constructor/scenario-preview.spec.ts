@@ -3,8 +3,11 @@ import {SCENARIO_MODEL_VERSION, ScenarioPayload} from "./constructor.models";
 import {
   Effect,
   FullGame,
+  gameKeyConditions,
+  GameWide,
   HintType,
   Player,
+  ScenarioCondition,
   ScenarioConditionType,
 } from "../domain/game.models";
 
@@ -102,5 +105,38 @@ describe("toPreviewGame", () => {
     expect(effect.next_level).toBe("lvl_2");
     expect(effect.getHints()[0].text).toBe("бонус");
     expect(effect.hasVisiblePayload()).toBeTrue();
+  });
+});
+
+describe("game keys in a shown scenario", () => {
+  it("previews the game keys with the levels", () => {
+    const preview = toPreviewGame({
+      ...scenario([]),
+      game_wide: {conditions: [{
+        type: ScenarioConditionType.effectsKey,
+        keys: ["SHGAME"],
+        effects: {id: "g1", hints: [{type: HintType.text, text: "бонус"}], bonus_minutes: 3, level_up: false, next_level: null},
+      }]},
+    }, game());
+
+    const keys = gameKeyConditions(preview);
+    expect(keys.length).toBe(1);
+    expect(keys[0].keys).toEqual(["SHGAME"]);
+    expect((keys[0].effects as Effect).bonus_minutes).toBe(3);
+  });
+
+  it("has none for a game the api sent without them", () => {
+    expect(gameKeyConditions(game())).toEqual([]);
+    expect(gameKeyConditions(toPreviewGame(scenario([]), game()))).toEqual([]);
+  });
+
+  it("takes only keys with effects as game keys", () => {
+    const shown = game();
+    shown.game_wide = new GameWide([
+      new ScenarioCondition(ScenarioConditionType.effectsKey, ["SHGAME"]),
+      new ScenarioCondition(ScenarioConditionType.winKey, ["SHWIN"]),
+    ]);
+
+    expect(gameKeyConditions(shown).map(c => c.keys)).toEqual([["SHGAME"]]);
   });
 });

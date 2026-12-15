@@ -4,6 +4,7 @@ import {
   ConditionPayload,
   EffectsPayload,
   FilePayload,
+  GameWidePayload,
   generateEffectId,
   HintPayload,
   LevelPayload,
@@ -135,11 +136,33 @@ export async function parseScenarioYaml(text: string): Promise<ScenarioPayload> 
     throw new ScenarioYamlError("в сценарии нет ни одного уровня");
   }
 
-  return {
+  const scenario: ScenarioPayload = {
     name: str(root["name"]) ?? "",
     __model_version__: SCENARIO_MODEL_VERSION,
     levels: rawLevels.map((level, index) => parseLevel(level, index)),
     files: parseFiles(root["files"]),
+  };
+  // absent, the game keeps the keys it has, as the server does
+  if (root["game_wide"] !== undefined && root["game_wide"] !== null) {
+    scenario.game_wide = parseGameWide(root["game_wide"]);
+  }
+  return scenario;
+}
+
+function parseGameWide(raw: unknown): GameWidePayload {
+  const gameWide = asRecord(raw, "game_wide");
+  const conditions = gameWide["conditions"] === undefined || gameWide["conditions"] === null
+    ? []
+    : asArray(gameWide["conditions"], "game_wide: conditions");
+  return {
+    conditions: conditions.map((c, i) => {
+      const label = `ключ игры ${i + 1}`;
+      const condition = parseCondition(c, label);
+      if (condition.type !== ScenarioConditionType.effectsKey) {
+        throw new ScenarioYamlError(`${label}: ключом игры может быть только EFFECTS_KEY`);
+      }
+      return condition;
+    }),
   };
 }
 
@@ -342,6 +365,9 @@ export function scenarioHints(scenario: ScenarioPayload): HintPayload[] {
     for (const condition of level.conditions) {
       hints.push(...(condition.effects?.hints ?? []));
     }
+  }
+  for (const condition of scenario.game_wide?.conditions ?? []) {
+    hints.push(...(condition.effects?.hints ?? []));
   }
   return hints;
 }

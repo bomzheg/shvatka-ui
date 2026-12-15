@@ -495,6 +495,62 @@
       </div>
     </div>
 
+    <div class="tab-panel" role="tabpanel" id="editor-tab-gameKeys" aria-labelledby="editor-tab-gameKeys-button"
+         [hidden]="activeTab !== 'gameKeys'">
+      <!-- Game keys (engine SHEP-0020) -->
+      <div class="block">
+        <div class="block-head">
+          <h2><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.key"/> Бонусные ключи игры</h2>
+          @if (isEditable) {
+            <div class="block-head-actions">
+              <button type="button" class="ghost-button" (click)="addGameKey()">+ Ключ</button>
+            </div>
+          }
+        </div>
+        <p class="hint-note">
+          Ключ игры принимается на любом уровне, один раз за игру для команды: даёт бонусные минуты
+          и подсказки, но не завершает уровень и никуда не переводит. Его ключи не должны совпадать
+          с ключами уровней. Сохраняется вместе со сценарием.
+        </p>
+        @if (scenarioDiff?.gameKeys && showChanges) {
+          <div class="changes-bar">Ключи игры изменены по сравнению с сохранённым сценарием.</div>
+        }
+        @if (gameKeys.length === 0) {
+          <p class="hint-note">Ключей игры нет.</p>
+        }
+        @for (c of gameKeys; track c; let gi = $index) {
+          <div class="condition" [attr.data-game-key-index]="gi">
+            <div class="condition-head">
+              <input type="text" appKeyHighlight [ngModel]="c.keysText"
+                     (ngModelChange)="c.keysText = upperKeys($event)"
+                     [disabled]="!isEditable" placeholder="например: SHBONUS"
+                     [class.invalid]="!areKeysOk(c.keysText)" />
+              @if (isEditable) {
+                <button type="button" class="ghost-button danger" (click)="removeGameKey(gi)">Удалить</button>
+              }
+            </div>
+            @if (!areKeysOk(c.keysText)) {
+              <span class="field-error">Ключ начинается с SH или СХ, дальше только заглавные буквы и цифры (например SH123, СХКЛЮЧ).</span>
+            }
+            @for (err of errorsOfGameKey(gi); track $index) {
+              <span class="field-error">{{ err.detail }}</span>
+            }
+            <app-effects-editor
+              [effects]="c.effects"
+              [files]="files"
+              [gameId]="gameId"
+              [objectUrls]="objectUrls"
+              [disabled]="!isEditable"
+              [adminUpload]="adminMode"
+              [allowLevelUp]="false"
+              (fileUploaded)="onHintFileUploaded($event)"
+              (fileRenamed)="onHintFileRenamed($event)"
+            ></app-effects-editor>
+          </div>
+        }
+      </div>
+    </div>
+
     <div class="tab-panel" role="tabpanel" id="editor-tab-files" aria-labelledby="editor-tab-files-button"
          [hidden]="activeTab !== 'files'">
       <!-- Files -->
@@ -633,6 +689,18 @@
         <ul>
           @for (err of validationErrors; track $index) {
             <li><button type="button" class="link-button" (click)="goToError(err)">{{ err.text }}</button></li>
+          }
+        </ul>
+      </div>
+    }
+
+    <!-- What the server refused in the last save: every broken rule at once. -->
+    @if (serverErrors.length > 0) {
+      <div class="block errors" role="alert">
+        <h3>Сервер не принял сценарий</h3>
+        <ul>
+          @for (err of serverErrors; track $index) {
+            <li>{{ err }}</li>
           }
         </ul>
       </div>

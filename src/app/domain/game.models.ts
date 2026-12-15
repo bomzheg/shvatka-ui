@@ -247,6 +247,14 @@ export class Level {
   }
 }
 
+/** What belongs to the whole game rather than to one level (engine SHEP-0020):
+ *  its bonus keys, keys with effects accepted on any level. */
+export class GameWide {
+  constructor(
+    public conditions: ScenarioCondition[] = [],
+  ) {}
+}
+
 export class FullGame {
   constructor(
     public id: number,
@@ -255,7 +263,15 @@ export class FullGame {
     public status: string,
     public start_at: string | undefined,
     public levels: Level[],
+    /** The game keys; the api sends them with the levels, to whoever sees those. */
+    public game_wide?: GameWide,
   ) {}
+}
+
+/** The bonus keys of a game, from wherever its scenario is shown. */
+export function gameKeyConditions(game: FullGame): ScenarioCondition[] {
+  return (game.game_wide?.conditions ?? [])
+    .filter(condition => condition.type === ScenarioConditionType.effectsKey);
 }
 
 /**

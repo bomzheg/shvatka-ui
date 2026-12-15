@@ -49,3 +49,23 @@ export function isSafeDocUrl(url: string | null | undefined): url is string {
     return false;
   }
 }
+
+/**
+ * Every rule a refused scenario broke, for the author to read: the backend
+ * answers `ScenarioErrors` with them in `properties.errors`. Empty for any
+ * other error.
+ */
+export function readScenarioErrors(error: ApiError): string[] {
+  if (error.type !== "ScenarioErrors") return [];
+  const errors = error.properties["errors"];
+  if (!Array.isArray(errors)) return [];
+  return errors
+    .map(item => {
+      const raw = item && typeof item === "object" ? item as Record<string, unknown> : {};
+      // the description is the author's text; `text` is for the logs
+      const description = typeof raw["description"] === "string" ? raw["description"] : "";
+      const text = typeof raw["text"] === "string" ? raw["text"] : "";
+      return description || text;
+    })
+    .filter(message => message.length > 0);
+}

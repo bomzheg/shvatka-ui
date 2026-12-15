@@ -76,6 +76,51 @@ describe("scenarioToYaml", () => {
   });
 });
 
+describe("game keys in the document", () => {
+  function withGameKeys(): ScenarioPayload {
+    return {
+      ...scenario(),
+      game_wide: {
+        conditions: [{
+          type: ScenarioConditionType.effectsKey,
+          keys: ["SHGAME"],
+          effects: {
+            id: "g1",
+            hints: [{type: HintType.photo, file_guid: "guid-1"}],
+            bonus_minutes: 3,
+            level_up: false,
+            next_level: null,
+          },
+        }],
+      },
+    };
+  }
+
+  it("reads back the game keys a document was written with", async () => {
+    const yaml = await scenarioToYaml(withGameKeys());
+
+    expect(yaml).toContain("game_wide:");
+    expect(await parseScenarioYaml(yaml)).toEqual(withGameKeys());
+  });
+
+  it("says nothing about game keys when the document has none, so the game keeps its own", async () => {
+    const parsed = await parseScenarioYaml(await scenarioToYaml(scenario()));
+
+    expect(parsed.game_wide).toBeUndefined();
+  });
+
+  it("refuses a game key that is not a key with effects", async () => {
+    const yaml = `${await scenarioToYaml(scenario())}game_wide:\n  conditions:\n    - type: WIN_KEY\n      keys: [SHGAME]\n`;
+
+    await expectAsync(parseScenarioYaml(yaml)).toBeRejectedWithError(ScenarioYamlError, /ключ игры 1/);
+  });
+
+  it("counts the hints of the game keys among the scenario's", () => {
+    expect(scenarioHints(withGameKeys()).map(h => h.file_guid)).toContain("guid-1");
+    expect(scenarioHints(withGameKeys()).length).toBe(scenarioHints(scenario()).length + 1);
+  });
+});
+
 describe("yamlFileName", () => {
   it("makes a file name out of the game name", () => {
     expect(yamlFileName("Ночная игра")).toBe("Ночная-игра.yaml");

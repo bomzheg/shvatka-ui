@@ -1,5 +1,14 @@
 import {Component, Input} from '@angular/core';
-import {EffectLike, Effects, FullGame, HintPart, Level, ScenarioCondition, ScenarioConditionType} from "../domain/game.models";
+import {
+  EffectLike,
+  Effects,
+  FullGame,
+  gameKeyConditions,
+  HintPart,
+  Level,
+  ScenarioCondition,
+  ScenarioConditionType,
+} from "../domain/game.models";
 import {HintPartComponent} from "../hint.part/hint.part.component";
 import {EffectsPartComponent} from "../effects.part/effects.part.component";
 import {HttpAdapter} from "../http/http.adapter";
@@ -28,6 +37,10 @@ export class GameScenarioPartComponent {
   @Input() localUrls?: Map<string, string>;
 
   constructor(private http: HttpAdapter) {
+  }
+
+  getGameKeys(): ScenarioCondition[] {
+    return gameKeyConditions(this.game);
   }
 
   getScenarioConditions(level: Level): ScenarioCondition[] {

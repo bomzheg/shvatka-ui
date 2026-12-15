@@ -1,6 +1,7 @@
 import {
   Effect,
   FullGame,
+  GameWide,
   HintPart,
   Level,
   Scenario,
@@ -37,6 +38,7 @@ export function toPreviewGame(scenario: ScenarioPayload, game: FullGame): FullGa
     game.status,
     game.start_at,
     scenario.levels.map((level, index) => toPreviewLevel(level, index, game)),
+    new GameWide((scenario.game_wide?.conditions ?? []).map(toCondition)),
   );
 }
 

@@ -1,4 +1,22 @@
 <div class="scenario">
+  @if (getGameKeys().length > 0) {
+    <section class="level-card game-keys-card">
+      <h3 class="level-header">Бонусные ключи игры</h3>
+      <p class="game-keys-note">Принимаются на любом уровне, один раз за игру; уровень не завершают.</p>
+      <ul class="level-effects-list">
+        @for (condition of getGameKeys(); track 'game-key:' + $index) {
+          <li class="level-effect-item">
+            <ul class="level-keys nested-level-keys">
+              @for (key of getConditionKeys(condition); track key) {
+                <li class="level-key">{{ key }}</li>
+              }
+            </ul>
+            <app-effects-part [effects]="condition.effects" [gameId]="game.id" [localUrls]="localUrls"></app-effects-part>
+          </li>
+        }
+      </ul>
+    </section>
+  }
   @for (level of game.levels; track level.db_id) {
     <section class="level-card" [attr.id]="'scn-level-' + level.name_id">
       <h3 class="level-header">Уровень №{{ level.number_in_game! + 1 }} ({{ level.name_id }})</h3>
