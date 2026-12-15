@@ -8,7 +8,6 @@ import {FullGame, GameRelease} from "../domain/game.models";
 import {
   GameDraft,
   GameDraftState,
-  GameWidePayload,
   HintPayload,
   MyGame,
   ScenarioPayload,
@@ -38,12 +37,6 @@ export class ConstructorService {
   getGame(id: number): Observable<FullGame> {
     return this.http.get<FullGame>(`/games/my/${id}`);
   }
-
-  /** The game keys (engine SHEP-0020); they are saved with the scenario. */
-  getGameWide(id: number): Observable<GameWidePayload> {
-    return this.http.get<GameWidePayload>(`/games/my/${id}/game_wide`);
-  }
-
   /** Create a new draft. */
   createGame(name: string): Observable<MyGame> {
     return this.http.post<MyGame>("/games/my", {name});

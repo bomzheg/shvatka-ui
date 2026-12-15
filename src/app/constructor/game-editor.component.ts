@@ -2,7 +2,7 @@ import {Component, ErrorHandler, HostListener, OnDestroy, OnInit} from "@angular
 import {FormsModule} from "@angular/forms";
 import {Location, NgTemplateOutlet} from "@angular/common";
 import {ActivatedRoute, ParamMap, RouterLink} from "@angular/router";
-import {Subscription, finalize, forkJoin} from "rxjs";
+import {Subscription, finalize} from "rxjs";
 import {CdkDragDrop, DragDropModule, moveItemInArray} from "@angular/cdk/drag-drop";
 import {ConstructorService} from "./constructor.service";
 import {HintEditorComponent} from "./hint-editor.component";
@@ -27,7 +27,6 @@ import {
   FilePayload,
   GameDraft,
   GameDraftState,
-  GameWidePayload,
   generateEffectId,
   HintPayload,
   isEditableStatus,
@@ -518,18 +517,11 @@ export class GameEditorComponent implements OnInit, OnDestroy {
   load() {
     this.isLoading = true;
     const source = this.adminMode
-      ? forkJoin({
-        game: this.adminService.getGame(this.gameId),
-        // the admin endpoints only work on a completed game
-        gameWide: this.adminService.getGameWide(this.gameId),
-      })
-      : forkJoin({
-        game: this.constructorService.getGame(this.gameId),
-        gameWide: this.constructorService.getGameWide(this.gameId),
-      });
+      ? this.adminService.getGame(this.gameId)
+      : this.constructorService.getGame(this.gameId);
     source.subscribe({
-      next: ({game, gameWide}) => {
-        this.applyGame(game, gameWide);
+      next: game => {
+        this.applyGame(game);
         this.isLoading = false;
         if (!this.adminMode) {
           this.loadDraft();
@@ -541,13 +533,9 @@ export class GameEditorComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Without `gameWide` (the answer to a save) the game keys stay as they are:
-   *  they were just saved with the scenario. */
-  private applyGame(game: FullGame, gameWide?: GameWidePayload) {
+  private applyGame(game: FullGame) {
     this.game = game;
-    if (gameWide) {
-      this.gameKeys = this.toGameKeys(gameWide.conditions);
-    }
+    this.gameKeys = this.toGameKeys(game.game_wide?.conditions);
     this.name = game.name;
     this.savedName = game.name;
     this.startAtLocal = game.start_at ? this.toLocalInput(game.start_at) : this.defaultStartAtLocal();

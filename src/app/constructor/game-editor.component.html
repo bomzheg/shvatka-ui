@@ -513,7 +513,7 @@
           с ключами уровней. Сохраняется вместе со сценарием.
         </p>
         @if (scenarioDiff?.gameKeys && showChanges) {
-          <p class="diff-removed">Ключи игры изменены по сравнению с сохранённым сценарием.</p>
+          <div class="changes-bar">Ключи игры изменены по сравнению с сохранённым сценарием.</div>
         }
         @if (gameKeys.length === 0) {
           <p class="hint-note">Ключей игры нет.</p>

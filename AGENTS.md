@@ -140,9 +140,11 @@ components are dumb/presentational pieces composed by larger feature components.
 - **The game keys travel in the scenario document** (engine SHEP-0020), under
   `game_wide.conditions`: EFFECTS_KEY conditions of the whole game, edited on
   the «Ключи игры» tab with the level's effects editor (`[allowLevelUp]="false"`).
-  They are read once with the game (`GET /games/my/{id}/game_wide`, or
-  `/admin/games/{id}/game_wide`) and then saved, drafted and exported with the
-  rest of the scenario. A document or draft without `game_wide` keeps the
+  Every game the api answers with (`FullGame`) carries them as `game_wide`, so
+  the editor reads them with the game and saves, drafts and exports them with
+  the rest of the scenario, and every view of a scenario (the preview, the
+  game card's «Сценарий» and «Ключи и таймеры») shows them through
+  `gameKeyConditions`. A document or draft without `game_wide` keeps the
   editor's game keys, as the server keeps its own.
 - **A refused scenario lists every broken rule.** The backend answers
   `ScenarioErrors` with them in `properties.errors`; read them with

@@ -1,5 +1,14 @@
 import {Component, Input} from '@angular/core';
-import {Effect, EffectLike, Effects, FullGame, Level, ScenarioCondition, ScenarioConditionType} from "../domain/game.models";
+import {
+  Effect,
+  EffectLike,
+  Effects,
+  FullGame,
+  gameKeyConditions,
+  Level,
+  ScenarioCondition,
+  ScenarioConditionType,
+} from "../domain/game.models";
 import {EffectsPartComponent} from "../effects.part/effects.part.component";
 import {MatIcon} from "@angular/material/icon";
 import {AppIcon} from "../ui/icons";
@@ -27,6 +36,10 @@ export class GameScenarioCompactPartComponent {
   @Input({required: true}) game!: FullGame;
 
   private openedEffects = new Set<string>();
+
+  getGameKeys(): ScenarioCondition[] {
+    return gameKeyConditions(this.game);
+  }
 
   getScenarioConditions(level: Level): ScenarioCondition[] {
     return level.scenario.conditions ?? [];

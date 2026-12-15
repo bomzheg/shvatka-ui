@@ -4,7 +4,7 @@ import {HttpAdapter} from '../http/http.adapter';
 import {Items, TeamDetails, TeamMember} from '../team/team.models';
 import {Game, Page} from '../games/games.service';
 import {FullGame} from '../domain/game.models';
-import {GameWidePayload, ScenarioPayload, UploadedFile, UploadOptions, uploadOptionsQuery} from '../constructor/constructor.models';
+import {ScenarioPayload, UploadedFile, UploadOptions, uploadOptionsQuery} from '../constructor/constructor.models';
 import {
   AdminEmail,
   AdminGame,
@@ -203,11 +203,6 @@ export class AdminService {
   getGame(id: number): Observable<FullGame> {
     return this.http.get<FullGame>(`/games/${id}`);
   }
-
-  getGameWide(id: number): Observable<GameWidePayload> {
-    return this.http.get<GameWidePayload>(`/admin/games/${id}/game_wide`);
-  }
-
   /**
    * Replace the whole scenario of a completed game. With `authorId`, the game
    * is reassigned to that player before the scenario is saved (the target does
