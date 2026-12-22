@@ -137,8 +137,8 @@ function handleDraft(req, res, gameId, raw) {
   return send(200, drafts[gameId]);
 }
 
-const levelTime = (id, team_, level_number, name_id, start_at, is_finished = false) =>
-  ({id, game: {id: 1, name: 'Схватка это чудо', status: 'started'}, team: team_, level_number, name_id, start_at, is_finished});
+const levelTime = (id, team_, level_number, name_id, start_at, finished_at = null) =>
+  ({id, game: {id: 1, name: 'Схватка это чудо', status: 'started'}, team: team_, level_number, name_id, start_at, finished_at});
 
 const routes = {
   'GET /users/me': me,
@@ -240,9 +240,9 @@ const routes = {
   },
   'GET /games/1/stat': {
     level_times: {
-      '1': [levelTime(1, team, 0, 'pinky_pie', LEVEL1_START), levelTime(2, team, 1, 'fluttershy', LEVEL2_START)],
-      '2': [levelTime(3, team2, 0, 'pinky_pie', LEVEL1_START), levelTime(4, team2, 1, 'fluttershy', iso(32)),
-            levelTime(5, team2, 2, 'rainbow', iso(6), true)],
+      '1': [levelTime(1, team, 0, 'pinky_pie', LEVEL1_START, LEVEL2_START), levelTime(2, team, 1, 'fluttershy', LEVEL2_START)],
+      '2': [levelTime(3, team2, 0, 'pinky_pie', LEVEL1_START, iso(32)), levelTime(4, team2, 1, 'fluttershy', iso(32), iso(6)),
+            levelTime(5, team2, 2, 'rainbow', iso(6))],
     },
     bonuses: {
       '1': [{at: iso(20), source: 'key', key: 'СХБОНУС', level_time_id: 1, level_number: 0,

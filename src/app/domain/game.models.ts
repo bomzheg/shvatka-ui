@@ -326,7 +326,8 @@ export class LevelTime {
     public level_number: number,
     public name_id: string | null,
     public start_at: Date,
-    public is_finished: boolean,
+    /** When the team left the level. A team that has left its latest level has finished. */
+    public finished_at: Date | null,
   ) {
   }
 }

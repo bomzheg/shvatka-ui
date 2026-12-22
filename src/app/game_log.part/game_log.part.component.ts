@@ -309,9 +309,8 @@ export class GameLogPartComponent {
           return levelDiff;
         }
 
-        const aStartedAt = this.parseDate(aTimes[aTimes.length - 1]?.start_at) ?? Number.MAX_SAFE_INTEGER;
-        const bStartedAt = this.parseDate(bTimes[bTimes.length - 1]?.start_at) ?? Number.MAX_SAFE_INTEGER;
-        return aStartedAt - bStartedAt;
+        return (this.lastStepMs(aTimes) ?? Number.MAX_SAFE_INTEGER)
+          - (this.lastStepMs(bTimes) ?? Number.MAX_SAFE_INTEGER);
       });
   }
 
@@ -344,26 +343,24 @@ export class GameLogPartComponent {
         bonusMs.set(lvl, this.sumBonusMs(events));
       }
 
-      for (let i = 0; i < sorted.length; i++) {
-        const lt = sorted[i];
+      for (const lt of sorted) {
         allLevels.add(lt.level_number);
         if (lt.name_id) {
           levelNameIds.set(lt.level_number, lt.name_id);
         }
 
         const ms = this.parseDate(lt.start_at);
-
-        if (i < sorted.length - 1) {
-          const nextMs = this.parseDate(sorted[i + 1].start_at);
-          if (nextMs !== undefined) {
-            absoluteTimes.set(lt.level_number, this.toLocalHms(String(sorted[i + 1].start_at)));
-            absoluteTimeMs.set(lt.level_number, nextMs);
-          }
-          if (ms !== undefined && nextMs !== undefined) {
-            const diffMs = nextMs - ms;
-            durationMs.set(lt.level_number, diffMs);
-            durations.set(lt.level_number, this.formatDuration(diffMs));
-          }
+        const leftMs = this.parseDate(lt.finished_at);
+        if (leftMs === undefined) {
+          continue;
+        }
+        absoluteTimes.set(lt.level_number, this.msToLocalHms(leftMs));
+        absoluteTimeMs.set(lt.level_number, leftMs);
+        if (ms !== undefined) {
+          // a routed game may bring the team to the same level again
+          const spentMs = (durationMs.get(lt.level_number) ?? 0) + leftMs - ms;
+          durationMs.set(lt.level_number, spentMs);
+          durations.set(lt.level_number, this.formatDuration(spentMs));
         }
       }
 
@@ -378,7 +375,7 @@ export class GameLogPartComponent {
         bonusesByLevel,
         bonuses,
         totalBonusMs: this.sumBonusMs(bonuses),
-        finishMs: this.parseDate(teamLevelTimes[teamLevelTimes.length - 1]?.start_at),
+        finishMs: this.lastStepMs(teamLevelTimes),
         currentLevel: this.getCurrentLevelNumber(teamLevelTimes),
       });
     }
@@ -784,9 +781,21 @@ export class GameLogPartComponent {
     return keys[index].level_number !== keys[index + 1].level_number;
   }
 
+  /** Whether the team has left its latest level, that is has finished the game. */
+  isFinished(teamLevelTimes: LevelTime[]): boolean {
+    return !!teamLevelTimes[teamLevelTimes.length - 1]?.finished_at;
+  }
+
+  /** When the team finished, or else entered the level it is still on. */
+  private lastStepMs(teamLevelTimes: LevelTime[]): number | undefined {
+    const currentLevel = teamLevelTimes[teamLevelTimes.length - 1];
+    return this.parseDate(currentLevel?.finished_at ?? currentLevel?.start_at);
+  }
+
+  /** One-based; the finish counts as one more than the last level. */
   getCurrentLevelNumber(teamLevelTimes: LevelTime[]): number {
     const currentLevel = teamLevelTimes[teamLevelTimes.length - 1];
-    return (currentLevel?.level_number ?? 0) + 1;
+    return (currentLevel?.level_number ?? 0) + 1 + (this.isFinished(teamLevelTimes) ? 1 : 0);
   }
 
   getCurrentLevelNameId(teamLevelTimes: LevelTime[]): string | null {
@@ -795,6 +804,9 @@ export class GameLogPartComponent {
   }
 
   getCurrentLevelLabel(teamLevelTimes: LevelTime[]): string {
+    if (this.isFinished(teamLevelTimes)) {
+      return "финиш";
+    }
     const number = this.getCurrentLevelNumber(teamLevelTimes);
     const nameId = this.getCurrentLevelNameId(teamLevelTimes);
     return nameId ? `${number} (${nameId})` : `${number}`;
@@ -804,9 +816,9 @@ export class GameLogPartComponent {
     return this.levelNameIds.get(levelNumber) ?? null;
   }
 
+  /** Time on the current level, or since the finish. */
   getCurrentLevelDuration(teamLevelTimes: LevelTime[]): string {
-    const currentLevel = teamLevelTimes[teamLevelTimes.length - 1];
-    const startedAtMs = this.parseDate(currentLevel?.start_at);
+    const startedAtMs = this.lastStepMs(teamLevelTimes);
     if (startedAtMs === undefined) {
       return "—";
     }
@@ -824,16 +836,16 @@ export class GameLogPartComponent {
   }
 
   getLevelStartedAtTitle(teamLevelTimes: LevelTime[]): string {
-    const currentLevel = teamLevelTimes[teamLevelTimes.length - 1];
-    const startedAtMs = this.parseDate(currentLevel?.start_at);
+    const startedAtMs = this.lastStepMs(teamLevelTimes);
     if (startedAtMs === undefined) {
       return "";
     }
 
-    return `Уровень начался: ${new Date(startedAtMs).toLocaleTimeString()}`;
+    const what = this.isFinished(teamLevelTimes) ? "Команда финишировала" : "Уровень начался";
+    return `${what}: ${new Date(startedAtMs).toLocaleTimeString()}`;
   }
 
-  private parseDate(value: string | Date | undefined): number | undefined {
+  private parseDate(value: string | Date | null | undefined): number | undefined {
     if (!value) {
       return undefined;
     }

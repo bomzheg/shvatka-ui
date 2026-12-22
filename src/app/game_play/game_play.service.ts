@@ -193,8 +193,8 @@ export class GamePlayService {
   private isSpyStatLoading = false;
   private isHintsLoading = false;
   private passedLevels: PassedLevels | undefined;
-  /** Level time the cached passed levels were loaded for. */
-  private passedLevelsLevelTimeId: number | undefined;
+  /** Position ({@link positionOf}) the cached passed levels were loaded for. */
+  private passedLevelsPosition: string | undefined;
   private isPassedLevelsLoading = false;
   private passedLevelsError = false;
   private authRequired = false;
@@ -264,7 +264,7 @@ export class GamePlayService {
     .subscribe({
       next: h => {
         this.currentHints = h;
-        this.onLevelTimeResolved(h.level_time_id);
+        this.onPositionResolved(this.positionOf(h));
         this.isHintsLoading = false;
       },
       error: error => {
@@ -454,12 +454,12 @@ export class GamePlayService {
    * open the spoiler first, and re-opening it costs no request.
    */
   loadPassedLevels(forceRefresh: boolean = false) {
-    const levelTimeId = this.currentHints?.level_time_id;
-    if (levelTimeId === undefined || this.isPassedLevelsLoading) {
+    if (this.currentHints === undefined || this.isPassedLevelsLoading) {
       return;
     }
+    const position = this.positionOf(this.currentHints);
 
-    const cached = this.passedLevels !== undefined && this.passedLevelsLevelTimeId === levelTimeId;
+    const cached = this.passedLevels !== undefined && this.passedLevelsPosition === position;
     if (cached && !forceRefresh) {
       return;
     }
@@ -470,13 +470,13 @@ export class GamePlayService {
       .subscribe({
         next: passed => {
           this.passedLevels = passed;
-          this.passedLevelsLevelTimeId = levelTimeId;
+          this.passedLevelsPosition = position;
           this.isPassedLevelsLoading = false;
         },
         error: error => {
           this.isPassedLevelsLoading = false;
           this.passedLevels = undefined;
-          this.passedLevelsLevelTimeId = undefined;
+          this.passedLevelsPosition = undefined;
           this.passedLevelsError = true;
 
           if (!(error instanceof HttpErrorResponse && error.status === 401)) {
@@ -486,13 +486,18 @@ export class GamePlayService {
       });
   }
 
+  /** The finish leaves the team on its last level time, but that level becomes a passed one. */
+  private positionOf(hints: CurrentHints): string {
+    return `${hints.level_time_id}:${hints.is_finished}`;
+  }
+
   /**
    * A level up adds a level to the passed ones, so the cache goes stale. It is
    * refreshed right away only for a player who has already opened the spoiler;
    * for everyone else the next open loads it.
    */
-  private onLevelTimeResolved(levelTimeId: number) {
-    if (this.passedLevelsLevelTimeId === levelTimeId) {
+  private onPositionResolved(position: string) {
+    if (this.passedLevelsPosition === position) {
       return;
     }
 
@@ -505,7 +510,7 @@ export class GamePlayService {
 
   private forgetPassedLevels() {
     this.passedLevels = undefined;
-    this.passedLevelsLevelTimeId = undefined;
+    this.passedLevelsPosition = undefined;
     this.passedLevelsError = false;
   }
 

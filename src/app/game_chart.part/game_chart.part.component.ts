@@ -348,7 +348,7 @@ export class GameChartPartComponent {
         // Horizontal run for this level starts at its entry.
         points.push([x, base]);
 
-        const nextMs = i + 1 < sorted.length ? this.parseMs(sorted[i + 1].start_at) : undefined;
+        const leftMs = this.parseMs(lt.finished_at);
         const hints = (lt.name_id ? hintTimesByName.get(lt.name_id) : undefined)
           ?? hintTimesByNumber.get(lt.level_number)
           ?? [];
@@ -358,7 +358,7 @@ export class GameChartPartComponent {
         const span: LevelSpan = {
           level: base,
           startMin: x,
-          endMin: nextMs !== undefined ? (nextMs - origin) / MIN_MS : undefined,
+          endMin: leftMs !== undefined ? (leftMs - origin) / MIN_MS : undefined,
           firedHints: [],
         };
 
@@ -366,7 +366,7 @@ export class GameChartPartComponent {
         for (const minute of hints) {
           const hintMs = startMs + minute * MIN_MS;
           // Only count hints the team actually saw before leaving the level.
-          if (nextMs !== undefined && hintMs >= nextMs) {
+          if (leftMs !== undefined && hintMs >= leftMs) {
             break;
           }
           const hx = (hintMs - origin) / MIN_MS;
@@ -378,12 +378,18 @@ export class GameChartPartComponent {
         }
         spans.push(span);
 
-        if (nextMs !== undefined) {
-          const xNext = (nextMs - origin) / MIN_MS;
-          xMax = Math.max(xMax, xNext);
+        if (leftMs !== undefined) {
+          const xLeft = (leftMs - origin) / MIN_MS;
+          xMax = Math.max(xMax, xLeft);
           // Carry the (possibly raised) line to the moment they level up; the next
-          // iteration's first point at xNext draws the vertical jump.
-          points.push([xNext, curY]);
+          // iteration's first point at xLeft draws the vertical jump.
+          points.push([xLeft, curY]);
+          if (i === sorted.length - 1) {
+            // The finish is drawn as one more step above the last level.
+            points.push([xLeft, base + 1]);
+            spans.push({level: base + 1, startMin: xLeft, endMin: undefined, firedHints: []});
+            yMax = Math.max(yMax, base + 1);
+          }
         }
       }
 
@@ -507,7 +513,7 @@ export class GameChartPartComponent {
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   }
 
-  private parseMs(value: string | Date | undefined): number | undefined {
+  private parseMs(value: string | Date | null | undefined): number | undefined {
     if (!value) {
       return undefined;
     }
