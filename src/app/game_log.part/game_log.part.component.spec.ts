@@ -29,8 +29,12 @@ function team(id: number, name: string): Team {
   return new Team(id, name, new Player(`cap-${id}`, id, true), null);
 }
 
-function levelTime(t: Team, levelNumber: number, minutes: number): LevelTime {
-  return new LevelTime(levelNumber, GAME, t, levelNumber, null, at(minutes), false);
+/** Levels entered at these minutes one after another; the last one is left at the finish, if any. */
+function levelTimes(t: Team, starts: number[], finish: number | null = null): LevelTime[] {
+  return starts.map((start, i) => {
+    const left = i + 1 < starts.length ? starts[i + 1] : finish;
+    return new LevelTime(i, GAME, t, i, null, at(start), left === null ? null : at(left));
+  });
 }
 
 function bonus(minutes: number, levelNumber: number | null, atMinutes = 1): BonusEvent {
@@ -67,11 +71,7 @@ describe('GameLogPartComponent bonuses', () => {
   function singleTeamStat(bonuses: BonusEvent[] = []): GameStat {
     return stat(
       {
-        1: [
-          levelTime(gryffindor, 0, 0),
-          levelTime(gryffindor, 1, 20),
-          levelTime(gryffindor, 2, 30),
-        ],
+        1: levelTimes(gryffindor, [0, 20], 30),
       },
       bonuses.length ? {1: bonuses} : {},
     );
@@ -295,8 +295,8 @@ describe('GameLogPartComponent bonuses', () => {
     component.isCompleted = true;
     component.stat = stat(
       {
-        1: [levelTime(gryffindor, 0, 0), levelTime(gryffindor, 1, 30)],
-        2: [levelTime(slytherin, 0, 0), levelTime(slytherin, 1, 40)],
+        1: levelTimes(gryffindor, [0], 30),
+        2: levelTimes(slytherin, [0], 40),
       },
       {2: [bonus(15, 0)]},
     );
@@ -335,7 +335,7 @@ describe('GameLogPartComponent bonuses rendering', () => {
     fixture.componentInstance.isCompleted = true;
     fixture.componentInstance.statDetailsOpen = true;
     fixture.componentInstance.stat = stat(
-      {1: [levelTime(gryffindor, 0, 0), levelTime(gryffindor, 1, 20), levelTime(gryffindor, 2, 30)]},
+      {1: levelTimes(gryffindor, [0, 20], 30)},
       bonuses.length ? {1: bonuses} : {},
     );
     fixture.detectChanges();
@@ -452,5 +452,47 @@ describe('GameLogPartComponent bonuses rendering', () => {
     expect(rows[0].textContent).toContain('+5');
     expect(rows[1].textContent).toContain('-3');
     expect(fixture.nativeElement.querySelector('.bonus-total').textContent).toContain('00:02:00');
+  });
+});
+
+describe('GameLogPartComponent finish', () => {
+  const gryffindor = team(1, 'Gryffindor');
+  const slytherin = team(2, 'Slytherin');
+
+  it('puts a finished team above the one still on the last level', () => {
+    const component = makeComponent();
+    component.stat = stat({
+      1: levelTimes(gryffindor, [0, 10]),
+      2: levelTimes(slytherin, [0, 20], 30),
+    });
+
+    expect(component.sortedStatEntries.map(([teamId]) => teamId)).toEqual(['2', '1']);
+    expect(component.pivotData.map(row => row.teamName)).toEqual(['Slytherin', 'Gryffindor']);
+    const [finished, playing] = component.sortedStatEntries.map(([, times]) => times);
+    expect(component.getCurrentLevelLabel(finished)).toBe('финиш');
+    expect(component.getLevelStartedAtTitle(finished)).toContain('Команда финишировала');
+    expect(component.getCurrentLevelLabel(playing)).toBe('2');
+    expect(component.getLevelStartedAtTitle(playing)).toContain('Уровень начался');
+  });
+
+  it('gives no time to a level the team never left', () => {
+    const component = makeComponent();
+    component.stat = stat({1: levelTimes(gryffindor, [0, 10])});
+
+    expect(component.allLevelNumbers).toEqual([0]);
+  });
+
+  it('sums the visits to one level of a routed game', () => {
+    const visit = (id: number, level: number, start: number, left: number) =>
+      new LevelTime(id, GAME, gryffindor, level, null, at(start), at(left));
+    const component = makeComponent();
+    component.stat = stat({
+      1: [visit(1, 0, 0, 10), visit(2, 2, 10, 25), visit(3, 0, 25, 30), visit(4, 2, 30, 35)],
+    });
+
+    const row = component.pivotData[0];
+    expect(row.durations.get(0)).toBe('00:15:00');
+    expect(row.durations.get(2)).toBe('00:20:00');
+    expect(row.finishMs).toBe(at(35).getTime());
   });
 });

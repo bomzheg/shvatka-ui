@@ -33,8 +33,12 @@ function at(minutes: number): Date {
   return new Date(Date.parse(START) + minutes * 60_000);
 }
 
-function levelTime(t: Team, levelNumber: number, nameId: string | null, minutes: number): LevelTime {
-  return new LevelTime(levelNumber, game([]), t, levelNumber, nameId, at(minutes), false);
+/** Levels entered at these minutes one after another; the last one is left at the finish, if any. */
+function levelTimes(t: Team, starts: number[], finish: number | null = null): LevelTime[] {
+  return starts.map((start, i) => {
+    const left = i + 1 < starts.length ? starts[i + 1] : finish;
+    return new LevelTime(i, game([]), t, i, `lvl-${i}`, at(start), left === null ? null : at(left));
+  });
 }
 
 function stat(entries: Record<string, LevelTime[]>): GameStat {
@@ -61,8 +65,8 @@ describe('GameChartPartComponent', () => {
     c.levels = [level(0, [0, 30]), level(1, [0]), level(2, [0])];
     c.gameStartAt = START;
     c.stat = stat({
-      '1': [levelTime(a, 0, 'lvl-0', 0), levelTime(a, 1, 'lvl-1', 20), levelTime(a, 2, 'lvl-2', 50)],
-      '2': [levelTime(b, 0, 'lvl-0', 0), levelTime(b, 1, 'lvl-1', 40)],
+      '1': levelTimes(a, [0, 20, 50]),
+      '2': levelTimes(b, [0, 40]),
     });
 
     const model = c.model;
@@ -84,8 +88,8 @@ describe('GameChartPartComponent', () => {
     c.gameStartAt = startAt;
     c.stat = stat({
       '1': [
-        new LevelTime(0, game([]), a, 0, 'lvl-0', new Date(start), false),
-        new LevelTime(1, game([]), a, 1, 'lvl-1', new Date(start + 190 * 60_000), false),
+        new LevelTime(0, game([]), a, 0, 'lvl-0', new Date(start), new Date(start + 190 * 60_000)),
+        new LevelTime(1, game([]), a, 1, 'lvl-1', new Date(start + 190 * 60_000), null),
       ],
     });
 
@@ -101,12 +105,12 @@ describe('GameChartPartComponent', () => {
     const withHint = makeComponent();
     withHint.levels = [level(0, [0, 10]), level(1, [0])];
     withHint.gameStartAt = START;
-    withHint.stat = stat({'1': [levelTime(a, 0, 'lvl-0', 0), levelTime(a, 1, 'lvl-1', 30)]});
+    withHint.stat = stat({'1': levelTimes(a, [0, 30])});
 
     const noHint = makeComponent();
     noHint.levels = [level(0, [0]), level(1, [0])];
     noHint.gameStartAt = START;
-    noHint.stat = stat({'1': [levelTime(a, 0, 'lvl-0', 0), levelTime(a, 1, 'lvl-1', 30)]});
+    noHint.stat = stat({'1': levelTimes(a, [0, 30])});
 
     // The extra (minute-10) hint adds two stair vertices; the minute-0 one does not.
     const segments = (d: string) => d.split(/(?=[ML])/).length;
@@ -115,16 +119,12 @@ describe('GameChartPartComponent', () => {
 
   it('records level spans and fired hints for the hover tooltip', () => {
     const a = team(1, 'Alpha');
-    const start = Date.parse(START);
     const c = makeComponent();
-    // Level 0 has a real hint at 10 min; team spends 30 min there, then finishes.
+    // Level 0 has a real hint at 10 min; team spends 30 min there, then moves on.
     c.levels = [level(0, [0, 10]), level(1, [0])];
     c.gameStartAt = START;
     c.stat = stat({
-      '1': [
-        new LevelTime(0, game([]), a, 0, 'lvl-0', new Date(start), false),
-        new LevelTime(1, game([]), a, 1, 'lvl-1', new Date(start + 30 * 60_000), false),
-      ],
+      '1': levelTimes(a, [0, 30]),
     });
 
     const spans = c.model.series[0].spans;
@@ -139,6 +139,20 @@ describe('GameChartPartComponent', () => {
     expect(spans[1].endMin).toBeUndefined();
   });
 
+  it('draws the finish as a step above the last level', () => {
+    const c = makeComponent();
+    c.levels = [level(0, [0]), level(1, [0, 10])];
+    c.gameStartAt = START;
+    c.stat = stat({'1': levelTimes(team(1, 'Alpha'), [0, 30], 50)});
+
+    const model = c.model;
+    expect(model.yTicks.map(t => t.label)).toEqual(['1', '2', '3']);
+    const [, last, finish] = model.series[0].spans;
+    expect([last.level, last.startMin, last.endMin]).toEqual([2, 30, 50]);
+    expect(last.firedHints.length).toBe(1);
+    expect([finish.level, finish.startMin, finish.endMin]).toEqual([3, 50, undefined]);
+  });
+
   it('isolates / multi-selects / clears teams from the legend', () => {
     const a = team(1, 'Alpha');
     const b = team(2, 'Bravo');
@@ -147,9 +161,9 @@ describe('GameChartPartComponent', () => {
     cmp.levels = [level(0, [0]), level(1, [0])];
     cmp.gameStartAt = START;
     cmp.stat = stat({
-      '1': [levelTime(a, 0, 'lvl-0', 0), levelTime(a, 1, 'lvl-1', 10)],
-      '2': [levelTime(b, 0, 'lvl-0', 0), levelTime(b, 1, 'lvl-1', 20)],
-      '3': [levelTime(c, 0, 'lvl-0', 0), levelTime(c, 1, 'lvl-1', 30)],
+      '1': levelTimes(a, [0, 10]),
+      '2': levelTimes(b, [0, 20]),
+      '3': levelTimes(c, [0, 30]),
     });
 
     // No selection: everything visible.
@@ -184,12 +198,12 @@ describe('GameChartPartComponent', () => {
     const c = makeComponent();
     c.levels = [level(0, [0, 40]), level(1, [0])];
     c.gameStartAt = START;
-    c.stat = stat({'1': [levelTime(a, 0, 'lvl-0', 0), levelTime(a, 1, 'lvl-1', 20)]});
+    c.stat = stat({'1': levelTimes(a, [0, 20])});
 
     const noHint = makeComponent();
     noHint.levels = [level(0, [0]), level(1, [0])];
     noHint.gameStartAt = START;
-    noHint.stat = stat({'1': [levelTime(a, 0, 'lvl-0', 0), levelTime(a, 1, 'lvl-1', 20)]});
+    noHint.stat = stat({'1': levelTimes(a, [0, 20])});
 
     expect(c.model.series[0].d).toBe(noHint.model.series[0].d);
   });

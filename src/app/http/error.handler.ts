@@ -11,6 +11,7 @@ import {readApiError, readScenarioErrors} from "./api-error";
 export class GlobalErrorHandler implements ErrorHandler {
   private readonly knownErrorTranslations: Record<string, string> = {
     InvalidKey: "Неверный ключ",
+    TeamAlreadyFinished: "Команда уже финишировала",
     GameDraftConflict: "Черновик изменён в другом месте",
     GameDraftNotCorrect: "Черновик не похож на сценарий",
     GameDraftTooLarge: "Черновик слишком большой",

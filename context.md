@@ -170,7 +170,7 @@ the language should be enforced in one place.
 
 | Term | Русский | Meaning | Where |
 | --- | --- | --- | --- |
-| **Level time** | Время уровня | The record that a team reached a given level at a given moment. A team's progress *is* its list of level times. | `LevelTime` |
+| **Level time** | Время уровня | The record that a team reached a given level at a given moment. A team's progress *is* its list of level times. It is closed (`finished_at`) when the team leaves the level; a team whose latest one is closed has finished. | `LevelTime` |
 | **Level up** | Переход на следующий уровень | A team leaving its current level for the next (or a routed) one. | `Effect.level_up` |
 | **Key log** | Лог ключей | Every key ever submitted, right or wrong, with who typed it and when. Visible to organizers with the permission, and shown on the game card. | `KeyTime`, `Keys`, `game_log.part/` |
 | **Key type** | Тип ключа | How a submitted key was judged: `wrong`, `simple` (correct), `bonus` (legacy), `effects`. | `KeyType` |

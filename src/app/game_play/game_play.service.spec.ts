@@ -42,7 +42,7 @@ describe('GamePlayService', () => {
    * role is only answered on the first pass — the service caches it for the
    * whole started game.
    */
-  function startPlaying(levelTimeId: number, roleCached: boolean = false): void {
+  function startPlaying(levelTimeId: number, roleCached: boolean = false, isFinished: boolean = false): void {
     service.loadHints();
     httpMock.expectOne(req => req.url.endsWith('/games/active'))
       .flush({id: 7, name: "game", status: "started"});
@@ -59,7 +59,7 @@ describe('GamePlayService', () => {
         level_time_id: levelTimeId,
         started_at: "2024-05-05T10:07:00+00:00",
         game_id: 7,
-        is_finished: false,
+        is_finished: isFinished,
       });
   }
 
@@ -96,5 +96,17 @@ describe('GamePlayService', () => {
     httpMock.expectOne(req => req.url.endsWith('/games/running/level/passed'))
       .flush(PASSED_LEVELS);
     expect(service.getPassedLevels()?.levels.length).toBe(1);
+  });
+
+  it('refreshes the opened passed levels when the team finishes on the same level time', () => {
+    startPlaying(12);
+    service.loadPassedLevels();
+    httpMock.expectOne(req => req.url.endsWith('/games/running/level/passed'))
+      .flush(PASSED_LEVELS);
+
+    startPlaying(12, true, true);
+
+    httpMock.expectOne(req => req.url.endsWith('/games/running/level/passed'))
+      .flush(PASSED_LEVELS);
   });
 });
