@@ -9,6 +9,7 @@ import {TeamService} from "../team/team.service";
 import {TeamMember} from "../team/team.models";
 
 export type TypedKeyLog = KeyTime & {
+  level_time_id: number;
   effects?: Effect[];
 };
 
@@ -43,18 +44,27 @@ export class PassedLevels {
   }
 }
 
-export class CurrentHints {
+/** A level the team has open (engine SHEP-0004). */
+export class Branch {
   constructor(
-    public hints: TimeHint[],
-    public typed_keys: TypedKeyLog[],
-    public events: GameEvent[],
     public level_number: number,
     public level_time_id: number,
     public started_at: string,
-    public game_id: number,
-    public is_finished: boolean,
+    public hints: TimeHint[],
     /** Whether the last of `hints` is the last hint the level has. */
     public is_last_hint_shown: boolean = false,
+  ) {
+  }
+}
+
+export class CurrentHints {
+  constructor(
+    public game_id: number,
+    /** Empty once the team has finished. */
+    public branches: Branch[],
+    public is_finished: boolean,
+    public typed_keys: TypedKeyLog[],
+    public events: GameEvent[],
   ) {
   }
 }
@@ -486,9 +496,8 @@ export class GamePlayService {
       });
   }
 
-  /** The finish leaves the team on its last level time, but that level becomes a passed one. */
   private positionOf(hints: CurrentHints): string {
-    return `${hints.level_time_id}:${hints.is_finished}`;
+    return hints.branches.map(branch => branch.level_time_id).join(",");
   }
 
   /**

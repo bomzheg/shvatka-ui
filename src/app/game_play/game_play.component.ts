@@ -1,6 +1,7 @@
 import {Component, OnDestroy, OnInit} from '@angular/core';
 import {RouterLink} from "@angular/router";
 import {
+  Branch,
   GamePlayService,
   CurrentHints,
   TypedKeyResult,
@@ -41,7 +42,7 @@ import {readApiError} from "../http/api-error";
 /** What put a line into the level feed. */
 export type LevelFeedSource = 'hint' | 'timer' | 'key' | 'effect';
 
-/** One line of the current level's feed: everything that brought the team hints. */
+/** One line of an open level's feed: everything that brought the team hints. */
 export interface LevelFeedItem {
   id: string;
   source: LevelFeedSource;
@@ -96,7 +97,7 @@ export class GamePlayComponent implements OnInit, OnDestroy {
   private countdownInterval: ReturnType<typeof setInterval> | undefined;
   private keyResultTimer: ReturnType<typeof setTimeout> | undefined;
   private autoRefreshTicker: ReturnType<typeof setInterval> | undefined;
-  private lastAutoRefreshMark: number | undefined;
+  private lastAutoRefreshMark: string | undefined;
   private waiversStartReloadedGameId: number | undefined;
   private visibilityChangeHandler: (() => void) | undefined;
   private pageShowHandler: (() => void) | undefined;
@@ -104,8 +105,8 @@ export class GamePlayComponent implements OnInit, OnDestroy {
   private openedTypedKeyEffects = new Set<string>();
   private openedEventEffects = new Set<number>();
   private closedRecentTimerEvents = new Set<number>();
-  private feedCacheHints: CurrentHints | undefined;
-  private feedCache: LevelFeedItem[] = [];
+  /** Every load brings new branches, so a feed never outlives its answer. */
+  private feedCache = new WeakMap<Branch, LevelFeedItem[]>();
 
   constructor(
     private gameService: GamePlayService,
@@ -153,6 +154,10 @@ export class GamePlayComponent implements OnInit, OnDestroy {
 
   getCurrentHints(): CurrentHints | undefined {
     return this.gameService.getCurrentHints()
+  }
+
+  getBranches(): Branch[] {
+    return this.getCurrentHints()?.branches ?? [];
   }
 
   isLoading(): boolean {
@@ -609,13 +614,13 @@ export class GamePlayComponent implements OnInit, OnDestroy {
 
 
 
+  /** The events of every level the team has open. */
   getCurrentLevelEvents(): GameEvent[] {
-    const hints = this.getCurrentHints();
-    if (!hints?.events) {
-      return [];
-    }
+    return (this.getCurrentHints()?.events ?? []).filter(event => this.isOnOpenLevel(event));
+  }
 
-    return hints.events.filter(event => event.level_time_id === hints.level_time_id);
+  private isOnOpenLevel(event: GameEvent): boolean {
+    return this.getBranches().some(branch => branch.level_time_id === event.level_time_id);
   }
 
   /**
@@ -647,38 +652,35 @@ export class GamePlayComponent implements OnInit, OnDestroy {
    * The events of this level that brought hints: they belong in the feed, next
    * to the scheduled hints, whatever fired them.
    */
-  getCurrentLevelHintEvents(): GameEvent[] {
-    return this.getCurrentLevelEvents().filter(event => this.hasEventHints(event));
+  private getHintEvents(branch: Branch): GameEvent[] {
+    return this.getCurrentLevelEvents()
+      .filter(event => event.level_time_id === branch.level_time_id && this.hasEventHints(event));
   }
 
   /**
-   * The current level as a single chronological feed: the hints the scenario
+   * An open level as a single chronological feed: the hints the scenario
    * opened on a schedule, and every event that brought more of them — a timer,
    * a key with effects, or an effect the backend left unlinked. A hint belongs
    * where it arrived, next to the ones the team was already reading, instead of
    * behind a spoiler of its own.
    */
-  getLevelFeed(): LevelFeedItem[] {
-    const hints = this.getCurrentHints();
-    if (!hints) {
-      return [];
+  getLevelFeed(branch: Branch): LevelFeedItem[] {
+    let feed = this.feedCache.get(branch);
+    if (feed === undefined) {
+      feed = this.buildLevelFeed(branch);
+      this.feedCache.set(branch, feed);
     }
 
-    if (this.feedCacheHints !== hints) {
-      this.feedCacheHints = hints;
-      this.feedCache = this.buildLevelFeed(hints);
-    }
-
-    return this.feedCache;
+    return feed;
   }
 
-  private buildLevelFeed(hints: CurrentHints): LevelFeedItem[] {
-    const startedAtMs = Date.parse(hints.started_at);
+  private buildLevelFeed(branch: Branch): LevelFeedItem[] {
+    const startedAtMs = Date.parse(branch.started_at);
 
-    const timeHints = hints.hints ?? [];
+    const timeHints = branch.hints ?? [];
     const items: LevelFeedItem[] = timeHints.map((timeHint, index) => {
       // hints come out in order, so only the last one shown can be the level's last
-      const isLastHint = hints.is_last_hint_shown && index === timeHints.length - 1;
+      const isLastHint = branch.is_last_hint_shown && index === timeHints.length - 1;
       return {
         id: `hint:${timeHint.time}`,
         source: 'hint' as const,
@@ -690,7 +692,7 @@ export class GamePlayComponent implements OnInit, OnDestroy {
       };
     });
 
-    for (const event of this.getCurrentLevelHintEvents()) {
+    for (const event of this.getHintEvents(branch)) {
       const eventAtMs = Date.parse(event.at);
       items.push({
         id: `event:${event.id}`,
@@ -770,12 +772,7 @@ export class GamePlayComponent implements OnInit, OnDestroy {
   }
 
   getPreviousLevelEvents(): GameEvent[] {
-    const hints = this.getCurrentHints();
-    if (!hints?.events) {
-      return [];
-    }
-
-    return hints.events.filter(event => event.level_time_id !== hints.level_time_id);
+    return (this.getCurrentHints()?.events ?? []).filter(event => !this.isOnOpenLevel(event));
   }
 
   hasAnyEvents(): boolean {
@@ -958,24 +955,12 @@ export class GamePlayComponent implements OnInit, OnDestroy {
     }
 
     const hints = this.getCurrentHints();
-    if (!hints?.started_at) {
+    const refreshMark = hints && this.autoRefreshMark(hints);
+    if (refreshMark === undefined) {
       this.lastAutoRefreshMark = undefined;
       return;
     }
 
-    const startedAtMs = Date.parse(hints.started_at);
-    if (Number.isNaN(startedAtMs)) {
-      this.lastAutoRefreshMark = undefined;
-      return;
-    }
-
-    const elapsedSeconds = Math.floor((Date.now() - startedAtMs) / 1000);
-    if (elapsedSeconds < 61) {
-      this.lastAutoRefreshMark = undefined;
-      return;
-    }
-
-    const refreshMark = Math.floor((elapsedSeconds - 1) / 60);
     if (this.lastAutoRefreshMark === refreshMark) {
       return;
     }
@@ -986,6 +971,22 @@ export class GamePlayComponent implements OnInit, OnDestroy {
     if (this.activeGame?.id && this.canOpenSpyTab()) {
       this.gameService.loadSpyData(this.activeGame.id, true);
     }
+  }
+
+  /**
+   * Changes a second after each full minute of any open level — when its next
+   * hint can be out. Undefined while every level is in its first minute.
+   */
+  private autoRefreshMark(hints: CurrentHints): string | undefined {
+    if (hints.is_finished) {
+      // no level to count from, but the page still has to notice the game's end
+      return `finished:${Math.floor(Date.now() / 60_000)}`;
+    }
+
+    const minutes = hints.branches
+      .map(branch => Math.floor((Date.now() - Date.parse(branch.started_at) - 1000) / 60_000))
+      .map(minute => minute >= 1 ? minute : 0);
+    return minutes.some(minute => minute > 0) ? minutes.join(",") : undefined;
   }
 
   private startCountdownTicker() {

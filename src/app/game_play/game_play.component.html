@@ -86,9 +86,10 @@
       </div>
     }
 
-    <h3 class="level-header">Уровень №{{ getCurrentHints()!.level_number! + 1 }} начался {{ toLocal(getCurrentHints()!.started_at) }} ({{ getLevelElapsed(getCurrentHints()!.started_at) }})</h3>
+    @for (branch of getBranches(); track branch.level_time_id) {
+    <h3 class="level-header">Уровень №{{ branch.level_number + 1 }} начался {{ toLocal(branch.started_at) }} ({{ getLevelElapsed(branch.started_at) }})</h3>
     <ul class="hints">
-      @for (item of getLevelFeed(); track item.id) {
+      @for (item of getLevelFeed(branch); track item.id) {
         <li [class.feed-timer]="item.source === 'timer'"
             [class.feed-key]="item.source === 'key'"
             [class.feed-effect]="item.source === 'effect'"
@@ -107,6 +108,7 @@
         </li>
       }
     </ul>
+    }
     }
 
     <div class="play-spoilers">
