@@ -52,14 +52,17 @@ describe('GamePlayService', () => {
     }
     httpMock.expectOne(req => req.url.endsWith('/games/running/level/current'))
       .flush({
-        hints: [],
+        game_id: 7,
+        branches: isFinished ? [] : [{
+          level_number: 1,
+          level_time_id: levelTimeId,
+          started_at: "2024-05-05T10:07:00+00:00",
+          hints: [],
+          is_last_hint_shown: false,
+        }],
+        is_finished: isFinished,
         typed_keys: [],
         events: [],
-        level_number: 1,
-        level_time_id: levelTimeId,
-        started_at: "2024-05-05T10:07:00+00:00",
-        game_id: 7,
-        is_finished: isFinished,
       });
   }
 
@@ -98,7 +101,7 @@ describe('GamePlayService', () => {
     expect(service.getPassedLevels()?.levels.length).toBe(1);
   });
 
-  it('refreshes the opened passed levels when the team finishes on the same level time', () => {
+  it('refreshes the opened passed levels when the team finishes', () => {
     startPlaying(12);
     service.loadPassedLevels();
     httpMock.expectOne(req => req.url.endsWith('/games/running/level/passed'))
