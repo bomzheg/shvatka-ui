@@ -38,6 +38,15 @@ export class EffectsEditorComponent {
     }
   }
 
+  /** More than one level to open: shown as is, the form can't build it yet. */
+  isFork(): boolean {
+    return (this.effects.next_level?.length ?? 0) > 1;
+  }
+
+  sameRoute(a: string[] | null, b: string[] | null): boolean {
+    return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  }
+
   addHint(type: HintType) {
     this.effects.hints.push({type});
   }

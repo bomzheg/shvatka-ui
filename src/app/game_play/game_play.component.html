@@ -53,6 +53,9 @@
         <button type="button" class="icon-close right-top-panel" (click)="closeResultKeyPanel()" aria-label="Закрыть"></button>
         <p><strong>Результат:</strong> {{ keyResult }}</p>
         <p><strong>Ключ:</strong> {{ keyResultData.text }}</p>
+        @if (keyResultData.level_number != null) {
+          <p><strong>Уровень:</strong> №{{ keyResultData.level_number + 1 }}</p>
+        }
 
         @if (keyResultData.effects) {
           <p><strong>Эффекты:</strong></p>
@@ -86,7 +89,9 @@
       </div>
     }
 
+    <div class="branches">
     @for (branch of getBranches(); track branch.level_time_id) {
+    <section class="branch">
     <h3 class="level-header">Уровень №{{ branch.level_number + 1 }} начался {{ toLocal(branch.started_at) }} ({{ getLevelElapsed(branch.started_at) }})</h3>
     <ul class="hints">
       @for (item of getLevelFeed(branch); track item.id) {
@@ -108,7 +113,9 @@
         </li>
       }
     </ul>
+    </section>
     }
+    </div>
     }
 
     <div class="play-spoilers">

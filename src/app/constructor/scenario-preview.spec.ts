@@ -84,7 +84,7 @@ describe("toPreviewGame", () => {
               hints: [{type: HintType.text, text: "бонус"}],
               bonus_minutes: -5,
               level_up: true,
-              next_level: "lvl_2",
+              next_level: ["lvl_2"],
             },
           },
         ],
@@ -102,7 +102,7 @@ describe("toPreviewGame", () => {
     expect(effect.bonus_minutes).toBe(-5);
     expect(effect.level_up).toBeTrue();
     // A scenario routes by the target level's name_id, not by its position.
-    expect(effect.next_level).toBe("lvl_2");
+    expect(effect.next_level).toEqual(["lvl_2"]);
     expect(effect.getHints()[0].text).toBe("бонус");
     expect(effect.hasVisiblePayload()).toBeTrue();
   });

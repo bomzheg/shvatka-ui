@@ -9,6 +9,7 @@ import {
   HintPayload,
   LevelPayload,
   LinkPreview,
+  readNextLevel,
   SCENARIO_MODEL_VERSION,
   ScenarioPayload,
   TimeHintPayload,
@@ -243,6 +244,7 @@ function parseEffects(raw: unknown, label: string): EffectsPayload {
     ? {}
     : asRecord(source, `${label}: effects`);
   const hints = effects["hints"] !== undefined ? effects["hints"] : effects["hints_"];
+  const levelUp = bool(effects["level_up"]) === true;
 
   return {
     id: str(effects["id"]) ?? generateEffectId(),
@@ -251,8 +253,8 @@ function parseEffects(raw: unknown, label: string): EffectsPayload {
       : asArray(hints, `${label}: effects.hints`)
         .map((h, i) => parseHint(h, `${label}, эффект, часть ${i + 1}`)),
     bonus_minutes: num(effects["bonus_minutes"]) ?? 0,
-    level_up: bool(effects["level_up"]) === true,
-    next_level: str(effects["next_level"]) ?? null,
+    level_up: levelUp,
+    next_level: readNextLevel(effects["next_level"], levelUp),
   };
 }
 

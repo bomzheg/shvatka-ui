@@ -10,7 +10,7 @@ export {SPOILER_HINT_TYPES};
 // The payload keeps the api's snake_case, so a scenario round-trips (load →
 // edit → save) without any key conversion.
 
-export const SCENARIO_MODEL_VERSION = 1;
+export const SCENARIO_MODEL_VERSION = 2;
 
 export interface MyGameAuthor {
   id: number;
@@ -246,7 +246,18 @@ export interface EffectsPayload {
   hints: HintPayload[];
   bonus_minutes: number;
   level_up: boolean;
-  next_level: string | null;
+  /** `name_id`s of the levels to open; null is the next one in order, an empty
+   *  list is the finish. Without `level_up` they open next to the current one. */
+  next_level: string[] | null;
+}
+
+/** Drafts and documents of version 1 name a single level, and ignored it
+ *  without `level_up` — so does the engine when it upgrades them. */
+export function readNextLevel(raw: unknown, levelUp: boolean): string[] | null {
+  if (Array.isArray(raw)) {
+    return raw.map(String);
+  }
+  return typeof raw === "string" && raw !== "" && levelUp ? [raw] : null;
 }
 
 /** Condition, discriminated by `type`. */
@@ -611,11 +622,10 @@ export function validateScenario(scenario: ScenarioPayload): ScenarioError[] {
           levelError(`идентификатор эффекта повторяется в уровне.`, ci);
         }
         effectIds.add(c.effects.id);
-        if (c.effects.next_level && !c.effects.level_up) {
-          levelError(`переход на другой уровень требует включённого «победа/переход».`, ci);
-        }
-        if (c.effects.next_level && !levelIds.includes(c.effects.next_level)) {
-          levelError(`уровень перехода «${c.effects.next_level}» не существует.`, ci);
+        for (const target of c.effects.next_level ?? []) {
+          if (!levelIds.includes(target)) {
+            levelError(`уровень перехода «${target}» не существует.`, ci);
+          }
         }
         collectGuids(c.effects.hints, usedGuids);
       }

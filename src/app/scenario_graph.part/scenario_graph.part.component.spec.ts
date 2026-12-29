@@ -37,7 +37,7 @@ describe('routingGraphFromGame', () => {
     const jumpCondition = new ScenarioCondition(
       ScenarioConditionType.effectsKey,
       ['SKIP'],
-      [new Effect('e1', [], 0, true, 2)],
+      [new Effect('e1', [], 0, true, [2])],
     );
     const levels = routingGraphFromGame(game([level(0, [jumpCondition]), level(1), level(2)]));
 
@@ -50,7 +50,7 @@ describe('routingGraphFromGame', () => {
     const jumpCondition = new ScenarioCondition(
       ScenarioConditionType.effectsKey,
       ['SKIP'],
-      [{id: 'e1', hints_: [], bonus_minutes: 0, level_up: true, next_level: 'lvl-2'} as any],
+      [{id: 'e1', hints_: [], bonus_minutes: 0, level_up: true, next_level: ['lvl-2']} as any],
     );
     const levels = routingGraphFromGame(game([level(0, [jumpCondition]), level(1), level(2)]));
 
@@ -59,11 +59,23 @@ describe('routingGraphFromGame', () => {
     expect(levels[0].routes[0]).toEqual(jasmine.objectContaining({target: 2, kind: 'key'}));
   });
 
+  it('draws every level of a fork, the finish and a level opened alongside', () => {
+    const key = (levelUp: boolean, nextLevel: string[]) => new ScenarioCondition(
+      ScenarioConditionType.effectsKey, ['K'], [new Effect('e', [], 0, levelUp, nextLevel)]);
+    const levels = routingGraphFromGame(game([
+      level(0, [key(true, ['lvl-1', 'lvl-2'])]),
+      level(1, [key(true, [])]),
+      level(2, [key(false, ['lvl-0'])]),
+    ]));
+
+    expect(levels.map(l => l.routes.map(r => r.target))).toEqual([[1, 2], [3], [0]]);
+  });
+
   it('labels timer routes by minutes', () => {
     const timerCondition = new ScenarioCondition(
       ScenarioConditionType.effectsTimer,
       undefined,
-      [new Effect('e1', [], 0, true, 0)],
+      [new Effect('e1', [], 0, true, ['lvl-0'])],
       15,
     );
     const levels = routingGraphFromGame(game([level(0), level(1, [timerCondition]), level(2)]));

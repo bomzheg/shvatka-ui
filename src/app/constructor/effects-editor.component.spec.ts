@@ -114,4 +114,28 @@ describe("EffectsEditorComponent", () => {
 
     expect(texts()).toEqual(["три", "раз", "два"]);
   });
+
+  async function selected(nextLevel: string[] | null): Promise<string> {
+    component.levelIds = ["a", "b"];
+    const el = render({...effects(), level_up: true, next_level: nextLevel});
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return el.querySelector("select")!.selectedOptions[0].textContent!.trim();
+  }
+
+  it("shows where the level leads, a fork it can't edit included", async () => {
+    expect(await selected(null)).toBe("следующий по порядку");
+    expect(await selected(["b"])).toBe("b");
+    expect(await selected([])).toBe("финиш");
+    expect(await selected(["a", "b"])).toBe("a, b");
+  });
+
+  it("routes to the picked level", async () => {
+    await selected(["a", "b"]);
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector("select");
+    select.selectedIndex = 1;
+    select.dispatchEvent(new Event("change"));
+
+    expect(component.effects.next_level).toEqual(["a"]);
+  });
 });

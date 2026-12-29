@@ -4,6 +4,7 @@ import {HintPartComponent} from "../hint.part/hint.part.component";
 import {HttpAdapter} from "../http/http.adapter";
 import {MatIcon} from "@angular/material/icon";
 import {AppIcon, IconTag} from "../ui/icons";
+import {routeTag} from "./route-tag";
 
 @Component({
   selector: 'app-effects-part',
@@ -39,14 +40,9 @@ export class EffectsPartComponent {
       tags.push({icon: AppIcon.penalty, text: `штраф ${-bonusMinutes} мин.`});
     }
 
-    if (effect.level_up) {
-      if (typeof effect.next_level === 'number') {
-        tags.push({icon: AppIcon.jump, text: `переход на уровень ${effect.next_level + 1}`});
-      } else if (typeof effect.next_level === 'string' && effect.next_level) {
-        tags.push({icon: AppIcon.jump, text: `переход на уровень ${effect.next_level}`});
-      } else {
-        tags.push({icon: AppIcon.levelUp, text: `переход на следующий уровень`});
-      }
+    const route = routeTag(effect);
+    if (route) {
+      tags.push(route);
     }
 
     const hintsCount = Effects.hints(effect).length;

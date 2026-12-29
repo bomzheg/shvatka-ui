@@ -16,7 +16,7 @@ import {KeyHighlightDirective} from "../ui/key-highlight.directive";
 import {ScenarioGraphPartComponent} from "../scenario_graph.part/scenario_graph.part.component";
 import {GameScenarioPartComponent} from "../game_scenario.part/game_scenario.part.component";
 import {toPreviewGame} from "./scenario-preview";
-import {GraphLevel, GraphRoute, keyRouteLabel, timerRouteLabel} from "../scenario_graph.part/scenario_graph.model";
+import {GraphLevel, GraphRoute, keyRouteLabel, routeTargets, timerRouteLabel} from "../scenario_graph.part/scenario_graph.model";
 import {scrollToLevel} from "../scenario_graph.part/scenario_graph.nav";
 import {FullGame, HintType, Level, ScenarioConditionType} from "../domain/game.models";
 import {
@@ -36,6 +36,7 @@ import {
   isValidLevelId,
   nextLevelId,
   parseKeys,
+  readNextLevel,
   SCENARIO_MODEL_VERSION,
   ScenarioError,
   ScenarioPayload,
@@ -633,7 +634,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
             editor.timerConditions.push({
               keysText: "",
               action_time: actionTime,
-              effects: {...effects, level_up: false, next_level: null},
+              effects: effects.level_up ? {...effects, level_up: false, next_level: null} : effects,
             });
           }
           break;
@@ -665,7 +666,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
       hints: (effects?.hints ?? effects?.hints_ ?? []) as HintPayload[],
       bonus_minutes: typeof effects?.bonus_minutes === "number" ? effects.bonus_minutes : 0,
       level_up: effects?.level_up === true,
-      next_level: effects?.next_level ?? null,
+      next_level: readNextLevel(effects?.next_level, effects?.level_up === true),
     };
   }
 
@@ -818,9 +819,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
         ...level.timerConditions.map(c => c.effects),
       ];
       for (const e of effects) {
-        if (e.next_level === previous) {
-          e.next_level = next;
-        }
+        e.next_level = e.next_level?.map(id => id === previous ? next : id) ?? null;
       }
     }
   }
@@ -847,9 +846,8 @@ export class GameEditorComponent implements OnInit, OnDestroy {
    * graph component memoizes the layout by content so this stays cheap.
    *
    * The default win (win key) is the sequential spine the graph already draws,
-   * so only the explicit `next_level` jumps are emitted here: the winning timer
-   * ("автозавершение") and any EFFECTS_KEY condition whose effect advances the
-   * level. Non-winning timers never advance, so they contribute no routes.
+   * so only the routes of effects are emitted here: the winning timer
+   * ("автозавершение") and every key or timer that leads to another level.
    */
   getGraphLevels(): GraphLevel[] {
     const idToPos = new Map<string, number>();
@@ -859,31 +857,27 @@ export class GameEditorComponent implements OnInit, OnDestroy {
       }
     });
 
-    const resolveTarget = (nextLevel: string | null, pos: number): number | undefined => {
-      if (nextLevel && nextLevel.length > 0) {
-        return idToPos.get(nextLevel);
-      }
-      // No explicit target on a winning effect means "the next level".
-      return pos + 1;
-    };
+    const targets = (effects: EffectsPayload, pos: number) =>
+      routeTargets(effects, pos, this.levels.length, id => idToPos.get(String(id)));
 
     return this.levels.map((level, pos) => {
       const routes: GraphRoute[] = [];
 
       if (level.autoFinishTime != null) {
-        const target = resolveTarget(level.autoFinishEffects.next_level, pos);
-        if (target !== undefined) {
+        for (const target of targets({...level.autoFinishEffects, level_up: true}, pos)) {
           routes.push({target, kind: 'timer', label: timerRouteLabel(Number(level.autoFinishTime))});
         }
       }
 
       for (const condition of level.keyConditions) {
-        if (condition.effects.level_up !== true) {
-          continue;
-        }
-        const target = resolveTarget(condition.effects.next_level, pos);
-        if (target !== undefined) {
+        for (const target of targets(condition.effects, pos)) {
           routes.push({target, kind: 'key', label: keyRouteLabel(parseKeys(condition.keysText))});
+        }
+      }
+
+      for (const condition of level.timerConditions) {
+        for (const target of targets(condition.effects, pos)) {
+          routes.push({target, kind: 'timer', label: timerRouteLabel(Number(condition.action_time))});
         }
       }
 
@@ -1299,7 +1293,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
       conditions.push({
         type: ScenarioConditionType.effectsTimer,
         action_time: c.action_time != null ? Number(c.action_time) : undefined,
-        effects: {...this.buildEffects(c.effects), level_up: false, next_level: null},
+        effects: {...this.buildEffects(c.effects), level_up: false},
       });
     });
 
@@ -1312,7 +1306,7 @@ export class GameEditorComponent implements OnInit, OnDestroy {
       hints: e.hints.map(h => cleanHint(h)),
       bonus_minutes: Number(e.bonus_minutes) || 0,
       level_up: e.level_up === true,
-      next_level: e.next_level && e.next_level.length > 0 ? e.next_level : null,
+      next_level: e.next_level,
     };
   }
 

@@ -24,6 +24,7 @@ import {finalize, Subscription} from "rxjs";
 import {ActiveGame} from "../games/games.service";
 import {GameLogPartComponent} from "../game_log.part/game_log.part.component";
 import {EffectsPartComponent} from "../effects.part/effects.part.component";
+import {routeTag} from "../effects.part/route-tag";
 import {UserService} from "../auth/user.service";
 import {GameScenarioPartComponent} from "../game_scenario.part/game_scenario.part.component";
 import {GameScenarioCompactPartComponent} from "../game_scenario_compact.part/game_scenario_compact.part.component";
@@ -541,12 +542,9 @@ export class GamePlayComponent implements OnInit, OnDestroy {
     } else if (bonusMinutes < 0) {
       tags.push({prefix: "-", icon: AppIcon.penalty, text: `штраф ${-bonusMinutes} мин.`});
     }
-    if (effect.level_up) {
-      if (typeof effect.next_level === 'number') {
-        tags.push({icon: AppIcon.jump, text: `переход на уровень ${effect.next_level + 1}`});
-      } else {
-        tags.push({icon: AppIcon.levelUp, text: `переход на следующий уровень`});
-      }
+    const route = routeTag(effect);
+    if (route) {
+      tags.push(route);
     }
 
     const hintsCount = Effects.hints(effect).length;

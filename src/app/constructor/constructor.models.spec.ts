@@ -3,9 +3,25 @@ import {
   ConditionPayload,
   LevelPayload,
   nextLevelId,
+  readNextLevel,
   ScenarioPayload,
   validateScenario,
 } from "./constructor.models";
+
+describe("readNextLevel", () => {
+  it("reads a list as it is, the finish and a fork included", () => {
+    expect(readNextLevel(["a", "b"], true)).toEqual(["a", "b"]);
+    expect(readNextLevel([], true)).toEqual([]);
+    expect(readNextLevel(["a"], false)).toEqual(["a"]);
+    expect(readNextLevel(null, true)).toBeNull();
+  });
+
+  it("reads version 1 as the engine does", () => {
+    expect(readNextLevel("a", true)).toEqual(["a"]);
+    expect(readNextLevel("a", false)).toBeNull();
+    expect(readNextLevel(undefined, true)).toBeNull();
+  });
+});
 
 describe("nextLevelId", () => {
   it("numbers the first level lvl_1", () => {
@@ -68,6 +84,14 @@ describe("validateScenario", () => {
     );
     const [error] = validateScenario(scenario([withEffects]));
     expect(error.detail).toBe("Ключ с эффектами 2: список ключей пуст.");
+  });
+
+  it("finds every target of a fork that is not in the game", () => {
+    const forked = level("a");
+    forked.conditions.push({type: ScenarioConditionType.effectsKey, keys: ["SH2"],
+      effects: {id: "e", hints: [], bonus_minutes: 0, level_up: true, next_level: ["b", "lost"]}});
+    const errors = validateScenario(scenario([forked, level("b", ["SH3"])]));
+    expect(errors.map(e => e.text)).toEqual([jasmine.stringContaining("«lost»")]);
   });
 
   it("sends an empty name to the settings and a lost file to the files", () => {

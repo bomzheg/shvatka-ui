@@ -120,7 +120,7 @@ describe("diffScenario", () => {
 
   it("counts a renamed level that routes to itself as edited too", () => {
     const route = (target: string): any => ({type: "EFFECTS_KEY", keys: ["SHB"],
-      effects: {id: "r", hints: [], bonus_minutes: 0, level_up: true, next_level: target}});
+      effects: {id: "r", hints: [], bonus_minutes: 0, level_up: true, next_level: [target]}});
     const saved = scenario([{...level("final"), conditions: [...level("final").conditions, route("final")]}]);
     const current = {
       ...scenario([{...level("finale"), conditions: [...level("finale").conditions, route("finale")]}]),
