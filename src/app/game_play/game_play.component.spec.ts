@@ -3,7 +3,7 @@ import {provideHttpClient} from '@angular/common/http';
 import {provideHttpClientTesting} from '@angular/common/http/testing';
 
 import {GamePlayComponent} from './game_play.component';
-import {Branch, CurrentHints, GameEvent, GamePlayService, PassedLevel} from './game_play.service';
+import {Branch, CurrentHints, GameEvent, GamePlayService, PassedLevel, TypedKeyResult} from './game_play.service';
 import {Effect, HintPart, HintType, TimeHint} from '../domain/game.models';
 
 const LEVEL_STARTED_AT = "2024-05-05T10:00:00+00:00";
@@ -26,7 +26,7 @@ function currentHints(
   isLastHintShown: boolean = false,
 ): CurrentHints {
   return new CurrentHints(
-    7, [new Branch(0, 11, LEVEL_STARTED_AT, hints, isLastHintShown)], false, [], events);
+    7, [new Branch(0, 11, 0, LEVEL_STARTED_AT, hints, isLastHintShown)], false, [], events);
 }
 
 describe('GamePlayComponent', () => {
@@ -165,8 +165,8 @@ describe('GamePlayComponent', () => {
     spyOn(gameService, 'getCurrentHints').and.returnValue(new CurrentHints(
       7,
       [
-        new Branch(4, 11, LEVEL_STARTED_AT, [new TimeHint(0, [])]),
-        new Branch(5, 12, opened, [new TimeHint(0, [])]),
+        new Branch(4, 11, 0, LEVEL_STARTED_AT, [new TimeHint(0, [])]),
+        new Branch(5, 12, 1, opened, [new TimeHint(0, [])]),
       ],
       false,
       [],
@@ -188,6 +188,19 @@ describe('GamePlayComponent', () => {
       fixture.nativeElement.querySelectorAll(".level-header"));
     expect(headers.map(header => header.textContent!.split(" начался")[0]))
       .toEqual(["Уровень №5", "Уровень №6"]);
+  });
+
+  it('says which of the open levels took the key', () => {
+    spyOn(gameService, 'getCurrentHints').and.returnValue(currentHints([], []));
+    const panel = () => fixture.nativeElement.querySelector(".key-result-panel").textContent;
+
+    component.keyResultData = new TypedKeyResult("ЛОМ", false, false, LEVEL_STARTED_AT, [], false, 5);
+    fixture.detectChanges();
+    expect(panel()).toContain("№6");
+
+    component.keyResultData = new TypedKeyResult("ЛОМ", false, false, LEVEL_STARTED_AT, [], false);
+    fixture.detectChanges();
+    expect(panel()).not.toContain("№");
   });
 
   it('alerts about the newest unclosed timer of the last three minutes', () => {

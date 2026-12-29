@@ -34,7 +34,7 @@ function scenario(): ScenarioPayload {
               hints: [{type: HintType.text, text: "время вышло"}],
               bonus_minutes: -5,
               level_up: true,
-              next_level: "lvl_2",
+              next_level: ["lvl_2"],
             },
           },
         ],

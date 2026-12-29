@@ -149,9 +149,11 @@ export class Effect {
     public hints_: HintPart[] = [],
     public bonus_minutes: number = 0,
     public level_up: boolean = false,
-    /** The level routed to: its `name_id` (what a scenario carries), or a
-     *  position for the older payloads that numbered levels. */
-    public next_level: number | string | null = null,
+    /** The levels to open: a `name_id` each (what a scenario carries) or a
+     *  position (what the play api answers). null is the next one in order, an
+     *  empty list is the finish. Without `level_up` they open next to the
+     *  current level (engine SHEP-0004). */
+    public next_level: (number | string)[] | null = null,
   ) {
   }
 
@@ -167,12 +169,16 @@ export class Effect {
     return this.level_up === true;
   }
 
+  opensLevels(): boolean {
+    return Effects.opensLevels(this);
+  }
+
   hasHints(): boolean {
     return this.getHints().length > 0;
   }
 
   hasVisiblePayload(): boolean {
-    return this.hasBonusMinutes() || this.hasLevelUp() || this.hasHints();
+    return this.hasBonusMinutes() || this.hasLevelUp() || this.opensLevels() || this.hasHints();
   }
 }
 
@@ -182,8 +188,10 @@ export type EffectLike = {
   hints?: HintPart[];
   bonus_minutes?: number;
   level_up?: boolean;
-  next_level?: number | string | null;
+  next_level?: (number | string)[] | null;
 };
+
+export type EffectRoute = Pick<EffectLike, "level_up" | "next_level">;
 
 export class Effects {
   static normalize(input: EffectLike[] | EffectLike | undefined): EffectLike[] {
@@ -210,9 +218,14 @@ export class Effects {
     return [];
   }
 
+  static opensLevels(effect: EffectRoute): boolean {
+    return (effect.next_level ?? []).length > 0;
+  }
+
   static hasVisiblePayload(effect: EffectLike): boolean {
     const bonusMinutes = typeof effect.bonus_minutes === 'number' ? effect.bonus_minutes : 0;
-    return bonusMinutes !== 0 || effect.level_up === true || this.hints(effect).length > 0;
+    return bonusMinutes !== 0 || effect.level_up === true || this.opensLevels(effect)
+      || this.hints(effect).length > 0;
   }
 }
 

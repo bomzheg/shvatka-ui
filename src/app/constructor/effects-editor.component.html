@@ -14,14 +14,21 @@
           <span class="toggle-label"><mat-icon class="app-icon-inline" [svgIcon]="AppIcon.levelUp"/> Завершение уровня</span>
         </label>
         @if (effects.level_up) {
-          <select [(ngModel)]="effects.next_level" [disabled]="disabled" title="Переход на уровень">
+          <select [(ngModel)]="effects.next_level" [compareWith]="sameRoute" [disabled]="disabled" title="Переход на уровень">
             <option [ngValue]="null">следующий по порядку</option>
             @for (id of levelIds; track id) {
-              <option [ngValue]="id">{{ id }}</option>
+              <option [ngValue]="[id]">{{ id }}</option>
+            }
+            <option [ngValue]="[]">финиш</option>
+            @if (isFork()) {
+              <option [ngValue]="effects.next_level">{{ effects.next_level!.join(", ") }}</option>
             }
           </select>
         }
       </div>
+    }
+    @if (!effects.level_up && effects.next_level?.length) {
+      <span class="field-hint">Открывает {{ effects.next_level!.join(", ") }}, текущий уровень остаётся</span>
     }
   </div>
 

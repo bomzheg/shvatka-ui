@@ -1,4 +1,4 @@
-import {Effects, FullGame, ScenarioConditionType} from "../domain/game.models";
+import {EffectRoute, Effects, FullGame, ScenarioConditionType} from "../domain/game.models";
 
 /**
  * Normalized routing input shared by every placement of the graph (completed
@@ -50,9 +50,27 @@ export function timerRouteLabel(actionTime: number | undefined): string {
 }
 
 /**
- * Builds the routing levels from a played-game {@link FullGame}. Here a level's
- * `next_level` effect carries a numeric level index (matching
- * {@link Level.number_in_game}); `null`/absent means "the next level".
+ * Positions of the levels an effect opens. Without `next_level` a level-up goes
+ * to the next level, an empty one goes to the finish; a target that `resolve`
+ * doesn't know is skipped.
+ */
+export function routeTargets(
+  effect: EffectRoute,
+  pos: number,
+  finishPos: number,
+  resolve: (nextLevel: number | string) => number | undefined,
+): number[] {
+  if (Effects.opensLevels(effect)) {
+    return effect.next_level!.map(resolve).filter((target): target is number => target !== undefined);
+  }
+  if (!effect.level_up) {
+    return [];
+  }
+  return [effect.next_level ? finishPos : pos + 1];
+}
+
+/**
+ * Builds the routing levels from a played-game {@link FullGame}.
  */
 export function routingGraphFromGame(game: FullGame): GraphLevel[] {
   const ordered = (game.levels ?? [])
@@ -73,15 +91,11 @@ export function routingGraphFromGame(game: FullGame): GraphLevel[] {
   const maxIndex = ordered.length > 0 ? ordered[ordered.length - 1].index : -1;
   const finishPos = ordered.length;
 
-  // A winning effect's `next_level` may be a level's name_id (the usual case
-  // from the server), a numeric level index, or absent (meaning "the next
-  // level"). Resolve all three to a node position, or undefined to skip.
-  const resolveTarget = (nextLevel: number | string | null | undefined, pos: number): number | undefined => {
-    if (nextLevel === undefined || nextLevel === null) {
-      return pos + 1;
-    }
+  // A target is a level's name_id (the usual case from the server) or a numeric
+  // level index.
+  const resolveTarget = (nextLevel: number | string): number | undefined => {
     if (typeof nextLevel === 'string') {
-      return posByName.has(nextLevel) ? posByName.get(nextLevel)! : undefined;
+      return posByName.get(nextLevel);
     }
     if (indexToPos.has(nextLevel)) {
       return indexToPos.get(nextLevel)!;
@@ -100,20 +114,13 @@ export function routingGraphFromGame(game: FullGame): GraphLevel[] {
       }
       const isTimer = condition.type === ScenarioConditionType.effectsTimer;
       for (const effect of Effects.normalize(condition.effects)) {
-        if (effect.level_up !== true) {
-          continue;
+        for (const target of routeTargets(effect, pos, finishPos, resolveTarget)) {
+          routes.push({
+            target,
+            kind: isTimer ? 'timer' : 'key',
+            label: isTimer ? timerRouteLabel(condition.action_time) : keyRouteLabel(condition.keys),
+          });
         }
-
-        const target = resolveTarget(effect.next_level, pos);
-        if (target === undefined) {
-          continue;
-        }
-
-        routes.push({
-          target,
-          kind: isTimer ? 'timer' : 'key',
-          label: isTimer ? timerRouteLabel(condition.action_time) : keyRouteLabel(condition.keys),
-        });
       }
     }
 

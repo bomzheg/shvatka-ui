@@ -49,6 +49,8 @@ export class Branch {
   constructor(
     public level_number: number,
     public level_time_id: number,
+    /** The column it is shown in, the same for the whole team. */
+    public lane: number,
     public started_at: string,
     public hints: TimeHint[],
     /** Whether the last of `hints` is the last hint the level has. */
@@ -60,7 +62,7 @@ export class Branch {
 export class CurrentHints {
   constructor(
     public game_id: number,
-    /** Empty once the team has finished. */
+    /** Ordered by lane. Empty once the team has finished. */
     public branches: Branch[],
     public is_finished: boolean,
     public typed_keys: TypedKeyLog[],
@@ -78,6 +80,8 @@ export class TypedKeyResult {
     public at: string,
     public effects: Effect[],
     public game_finished: boolean,
+    /** The level the key belongs to; null unless the team had several open. */
+    public level_number: number | null = null,
   ) {
   }
 }
@@ -625,8 +629,14 @@ export class GamePlayService {
   submitKey(text: string): Observable<TypedKeyResult> {
     return this.http.post<TypedKeyResult>(`/games/running/key`, {text}).pipe(
       tap(result => {
-        if (Effects.normalize(result.effects).some(effect => effect.level_up)) {
-          this.snackbar.success("Уровень пройден! Загружаем следующий уровень.", 'Закрыть', 3000);
+        const effects = Effects.normalize(result.effects);
+        if (effects.some(effect => effect.level_up)) {
+          // with other levels still open, the next one may have to wait for them
+          const next = result.level_number == null ? " Загружаем следующий уровень." : "";
+          this.snackbar.success(`Уровень пройден!${next}`, 'Закрыть', 3000);
+          this.loadHints();
+        } else if (effects.some(effect => Effects.opensLevels(effect))) {
+          this.snackbar.success("Открыт ещё один уровень!", 'Закрыть', 3000);
           this.loadHints();
         }
       }),

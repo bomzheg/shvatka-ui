@@ -41,6 +41,17 @@
   transform: translateY(-1rem);
 }
 
+/* A column per open level (engine SHEP-0004); a phone stacks them. */
+.branches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 0 1.5rem;
+}
+
+.branch {
+  min-width: 0;
+}
+
 .level-keys {
   display: flex;
   align-items: center;

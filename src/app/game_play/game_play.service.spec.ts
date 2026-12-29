@@ -3,6 +3,7 @@ import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 
 import {GamePlayService, Played} from './game_play.service';
+import {SnackbarService} from '../snackbar/snackbar.service';
 
 const PASSED_LEVELS = {
   game_id: 7,
@@ -65,6 +66,15 @@ describe('GamePlayService', () => {
         events: [],
       });
   }
+
+  it('reloads the levels when a key opens one next to the current', () => {
+    spyOn(TestBed.inject(SnackbarService), "success");
+    service.submitKey("ЛОМ").subscribe();
+    httpMock.expectOne(req => req.url.endsWith('/games/running/key'))
+      .flush({text: "ЛОМ", effects: [{level_up: false, next_level: [3]}], level_number: null});
+
+    httpMock.expectOne(req => req.url.endsWith('/games/active')).flush(null);
+  });
 
   it('does not touch the passed levels until they are asked for', () => {
     startPlaying(12);
